@@ -104,6 +104,11 @@ def load(path: str | None = None) -> Config:
     if os.path.exists(path):
         with open(path, "rb") as f:
             raw = tomllib.load(f)
+    return from_dict(raw, path)
+
+
+def from_dict(raw: dict, path: str = DEFAULT_PATH) -> Config:
+    """tomllib ciktisi (ham sozluk) -> Config. GUI onizlemesi de bunu kullanir."""
     general = {**DEFAULT_GENERAL, **raw.get("general", {})}
     theme = dict(THEMES.get(general.get("theme", "dark"), THEMES["dark"]))
     for k, v in raw.get("theme", {}).items():

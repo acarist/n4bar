@@ -51,8 +51,8 @@ class LayoutItem:
 
 
 class App:
-    def __init__(self, config_path=None, headless=False):
-        self.cfg = cfgmod.load(config_path)
+    def __init__(self, config_path=None, headless=False, config: cfgmod.Config | None = None):
+        self.cfg = config if config is not None else cfgmod.load(config_path)
         self.theme = self.cfg.theme
         self.headless = headless
         self.dev: N4Pro | None = None
