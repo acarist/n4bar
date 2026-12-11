@@ -70,6 +70,7 @@ jobs:
           cp /build/n4bar-$VER-*.pkg.tar.zst /repo/
           cd /repo
           repo-add -R n4bar.db.tar.gz n4bar-$VER-*.pkg.tar.zst
+          rm -f ./*.old
           # GitHub Pages does not follow symlinks: ship real copies of the database files.
           for f in n4bar.db n4bar.files; do rm -f "$f"; cp "$f.tar.gz" "$f"; done
           git add -A
