@@ -83,5 +83,22 @@ series at 900 px, ~1.6 s per frame).
 
 - One topic per pull request, with a short description of what changed and how it was tested
   (device model and firmware if relevant).
-- Releases are tagged `vX.Y.Z` on `main`; `n4bar/__init__.py` carries `__version__`.
-  A release archive can be produced with `git archive --format=tar.gz --prefix=n4bar-X.Y.Z/ vX.Y.Z`.
+- Releases are tagged `vX.Y.Z` on `main`; `n4bar/__init__.py` carries `__version__` (read by
+  `pyproject.toml`). A release archive can be produced with
+  `git archive --format=tar.gz --prefix=n4bar-X.Y.Z/ vX.Y.Z`.
+
+### AUR packages
+
+`packaging/aur/n4bar` (release tarball) and `packaging/aur/n4bar-git` (latest commit) are the
+sources of the AUR packages. After tagging a release:
+
+```bash
+cd packaging/aur/n4bar
+sed -i "s/^pkgver=.*/pkgver=X.Y.Z/; s/^pkgrel=.*/pkgrel=1/" PKGBUILD
+updpkgsums && makepkg --printsrcinfo > .SRCINFO
+makepkg -f        # builds and runs the tests; add -i to install locally
+```
+
+Then copy `PKGBUILD`, `.SRCINFO` and `n4bar.install` into the AUR clone
+(`git clone ssh://aur@aur.archlinux.org/n4bar.git`) and push. `n4bar-git` only needs a new
+`.SRCINFO` when the PKGBUILD itself changes.

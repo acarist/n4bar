@@ -53,6 +53,22 @@ sudo pacman -S python-pillow python-psutil python-evdev librsvg
 
 ## Kurulum
 
+### Arch / CachyOS (AUR)
+
+```bash
+yay -S n4bar        # sürüm; en son commit için n4bar-git
+systemctl --user enable --now n4bar
+n4bar gui
+```
+
+Paket başlatıcıyı, systemd kullanıcı birimini (`/usr/lib/systemd/user/n4bar.service`), udev
+kuralını, uygulama menüsü girdisini ve GNOME uzantısını kurar. udev kuralının uygulanması için
+cihazı bir kez çıkarıp takın; uzantıyı `gnome-extensions enable n4bar-activate@n4bar` ile
+etkinleştirin. Örnek config ilk çalıştırmada `~/.config/n4bar/config.toml` olarak kopyalanır.
+PKGBUILD dosyaları `packaging/aur/` altındadır.
+
+### Depodan
+
 ```bash
 ./install.sh
 ```

@@ -56,6 +56,22 @@ sudo pacman -S python-gobject gtk4 libadwaita     # settings window (usually pre
 
 ## Installation
 
+### Arch / CachyOS (AUR)
+
+```bash
+yay -S n4bar        # release; or n4bar-git for the latest commit
+systemctl --user enable --now n4bar
+n4bar gui
+```
+
+The package installs the launcher, the systemd user unit (`/usr/lib/systemd/user/n4bar.service`),
+the udev rule, the app-menu entry and the GNOME extension. Unplug and replug the device once so the
+udev rule applies; enable the extension with `gnome-extensions enable n4bar-activate@n4bar`. The
+example config is copied to `~/.config/n4bar/config.toml` on the first run. The PKGBUILDs live in
+`packaging/aur/`.
+
+### From a checkout
+
 ```bash
 ./install.sh
 ```

@@ -16,7 +16,7 @@ optdepends=('python-psutil: CPU/RAM readings via psutil (falls back to /proc)'
             'gnome-shell: extension that raises a running app from a key on Wayland')
 makedepends=('python-build' 'python-installer' 'python-wheel' 'python-setuptools')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('cc22514a2c1f265e34323fbf49e4556ce3d7ed9a0b2652d7512d8fada09d5eb9')
 install=n4bar.install
 
 build() {

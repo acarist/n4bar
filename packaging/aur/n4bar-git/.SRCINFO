@@ -1,0 +1,28 @@
+pkgbase = n4bar-git
+	pkgdesc = Standalone Linux driver and GTK4 settings app for the Mirabox Stream Dock N4 Pro / N4 Pro E (git)
+	pkgver = 0.2.1.r0.g9ba795e
+	pkgrel = 1
+	url = https://github.com/acarist/n4bar
+	install = n4bar.install
+	arch = any
+	license = MIT
+	makedepends = git
+	makedepends = python-build
+	makedepends = python-installer
+	makedepends = python-wheel
+	makedepends = python-setuptools
+	depends = python
+	depends = python-pillow
+	optdepends = python-psutil: CPU/RAM readings via psutil (falls back to /proc)
+	optdepends = python-evdev: keyboard shortcut and media key actions (uinput)
+	optdepends = librsvg: SVG icons
+	optdepends = python-gobject: settings window (n4bar gui)
+	optdepends = gtk4: settings window (n4bar gui)
+	optdepends = libadwaita: settings window (n4bar gui)
+	optdepends = gnome-shell: extension that raises a running app from a key on Wayland
+	provides = n4bar=0.2.1
+	conflicts = n4bar
+	source = n4bar-git::git+https://github.com/acarist/n4bar.git
+	sha256sums = SKIP
+
+pkgname = n4bar-git
