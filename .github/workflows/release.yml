@@ -1,0 +1,78 @@
+# On every v* tag: build the Arch package from packaging/aur/n4bar, attach it (and the source
+# archive) to the GitHub release, and update the pacman repository on the `repo` branch
+# (served at https://acarist.github.io/n4bar). Can also be run by hand (workflow_dispatch):
+# it then packages the version from n4bar/__init__.py and uploads to that release if it exists.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm git python-build python-installer python-wheel python-setuptools \
+            python-pillow python-psutil pacman-contrib github-cli
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build package
+        id: build
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER=$(python -c "import re;print(re.search(r'__version__ = \"([^\"]+)\"', open('n4bar/__init__.py').read()).group(1))")
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          mkdir -p /build
+          cp packaging/aur/n4bar/PKGBUILD packaging/aur/n4bar/n4bar.install /build/
+          sed -i "s/^pkgver=.*/pkgver=$VER/" /build/PKGBUILD
+          # Build from this checkout: makepkg uses a local n4bar-$VER.tar.gz instead of downloading it.
+          git archive --format=tar.gz --prefix="n4bar-$VER/" -o "/build/n4bar-$VER.tar.gz" HEAD
+          useradd -m builduser
+          chown -R builduser /build
+          runuser -u builduser -- bash -c "cd /build && updpkgsums && makepkg -f --noconfirm"
+          ls -l /build/*.pkg.tar.zst
+
+      - name: Attach to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${{ steps.build.outputs.version }}"
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            gh release upload "v$VER" /build/n4bar-$VER-*.pkg.tar.zst "/build/n4bar-$VER.tar.gz" --clobber
+          elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            gh release create "v$VER" /build/n4bar-$VER-*.pkg.tar.zst "/build/n4bar-$VER.tar.gz" \
+              --title "n4bar $VER" --generate-notes
+          else
+            echo "no release v$VER; skipping upload"
+          fi
+
+      - name: Update the pacman repository (repo branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${{ steps.build.outputs.version }}"
+          git clone --branch repo --single-branch \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /repo
+          cp /build/n4bar-$VER-*.pkg.tar.zst /repo/
+          cd /repo
+          repo-add -R n4bar.db.tar.gz n4bar-$VER-*.pkg.tar.zst
+          # GitHub Pages does not follow symlinks: ship real copies of the database files.
+          for f in n4bar.db n4bar.files; do rm -f "$f"; cp "$f.tar.gz" "$f"; done
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "repo: n4bar $VER" || echo "repository unchanged"
+          git push

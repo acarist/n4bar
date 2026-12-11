@@ -56,13 +56,29 @@ sudo pacman -S python-gobject gtk4 libadwaita     # settings window (usually pre
 
 ## Installation
 
-### Arch / CachyOS (AUR)
+### Arch / CachyOS
+
+Pre-built packages come from the project's own pacman repository (hosted on GitHub Pages). Add to
+`/etc/pacman.conf`:
+
+```ini
+[n4bar]
+SigLevel = Optional TrustAll
+Server = https://acarist.github.io/n4bar
+```
+
+then:
 
 ```bash
-yay -S n4bar        # release; or n4bar-git for the latest commit
+sudo pacman -Syu n4bar
 systemctl --user enable --now n4bar
 n4bar gui
 ```
+
+Alternatives: download `n4bar-X.Y.Z-1-any.pkg.tar.zst` from the
+[releases page](https://github.com/acarist/n4bar/releases) and install it with `sudo pacman -U <file>`,
+or build from the AUR (`yay -S n4bar`, or `n4bar-git` for the latest commit) once the packages are
+published there.
 
 The package installs the launcher, the systemd user unit (`/usr/lib/systemd/user/n4bar.service`),
 the udev rule, the app-menu entry and the GNOME extension. Unplug and replug the device once so the

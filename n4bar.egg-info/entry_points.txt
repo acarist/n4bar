@@ -1,2 +1,0 @@
-[console_scripts]
-n4bar = n4bar.cli:main

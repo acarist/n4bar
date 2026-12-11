@@ -4,3 +4,6 @@ __pycache__/
 !docs/images/*.png
 !docs/images/*.gif
 !docs/images/*.mp4
+build/
+dist/
+*.egg-info/
