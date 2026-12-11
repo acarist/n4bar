@@ -183,7 +183,7 @@ gdbus call --session --dest org.n4bar.Activate --object-path /org/n4bar/Activate
 sudo install -m 440 packaging/n4bar-sudoers /etc/sudoers.d/n4bar
 ```
 
-Dosyadaki kullanıcı adını kendinizinkiyle değiştirin. Kural olmadan tuş hata loglar, başka bir şey yapmaz.
+Dosyadaki `USERNAME` yerine kendi kullanıcı adınızı yazın. Kural olmadan tuş hata loglar, başka bir şey yapmaz.
 
 ## Sorun giderme
 
