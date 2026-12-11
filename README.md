@@ -19,6 +19,28 @@ USB-HID and drives the touch strip much like the vendor's "Touch Bar Mode":
 It does not need OpenDeck or any other Stream Deck software. **Do not run it alongside OpenDeck**;
 both programs would draw to the device and the screen gets garbled.
 
+![Schematic rendering of the N4 Pro showing the strip, the ten keys and the four knobs](docs/images/device.png)
+
+*Schematic rendering of the device: the strip and key images are the real output of the renderer
+(`config.example.toml`), not a photo.*
+
+## Screenshots
+
+![Settings window walkthrough](docs/images/demo.gif)
+
+*Walkthrough: selecting a key, dropping a shortcut from the palette, editing a strip tile, adding a
+text tile, knob actions, a stateful key page, general settings and the log.
+([MP4 version](docs/images/demo.mp4))*
+
+| | |
+|---|---|
+| ![Device tab (English)](docs/images/gui-device-en.png) *Device tab, English* | ![Device tab (Turkish)](docs/images/gui-device-tr.png) *Device tab, Turkish* |
+| ![Key editor](docs/images/gui-key-editor.png) *Key properties: label, icon, application picker* | ![Strip editor](docs/images/gui-strip-editor.png) *Strip tile editor; the 784 px budget bar turns red when a tile does not fit* |
+| ![Knob editor](docs/images/gui-knob-editor.png) *Knob rotate / press actions* | ![Stateful key](docs/images/gui-stateful-key-tr.png) *Stateful key (microphone) with on/off icon and label overrides* |
+| ![General settings](docs/images/gui-settings.png) *General settings* | ![Strip preview](docs/images/strip-preview.png) *`n4bar preview` output: the 800x148 strip image exactly as sent to the device* |
+
+The images are generated with `tools/capture_screenshots.py` and `tools/device_mockup.py`.
+
 ## Requirements (CachyOS / Arch)
 
 ```bash

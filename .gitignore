@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 *.png
+!docs/images/*.png
+!docs/images/*.gif
+!docs/images/*.mp4

@@ -64,6 +64,21 @@ When you add or change a translatable string in the code:
   round trip through `n4bar/tomlwrite.py` → `n4bar/config.py` (see `tests/test_config_roundtrip.py`).
 - Add a test for new behavior where practical, and run `python3 -m unittest` before pushing.
 
+## README images
+
+`docs/images/` holds the screenshots used by the READMEs. Regenerate them after visible GUI changes:
+
+```bash
+cp config.example.toml /tmp/cap.toml
+N4BAR_LANG=en python3 tools/capture_screenshots.py /tmp/cap.toml /tmp/shots-en
+N4BAR_LANG=tr python3 tools/capture_screenshots.py /tmp/cap.toml /tmp/shots-tr
+python3 tools/device_mockup.py docs/images/device.png        # schematic device rendering
+python3 run.py preview --config config.example.toml --out docs/images/strip-preview.png
+```
+
+Resize the shots to about 1200 px wide before committing (the demo GIF is built from the English
+series at 900 px, ~1.6 s per frame).
+
 ## Pull requests and releases
 
 - One topic per pull request, with a short description of what changed and how it was tested

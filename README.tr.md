@@ -19,6 +19,27 @@ ve dokunmatik şeridi üreticinin "Touch Bar Mode"una benzer şekilde kullanır:
 OpenDeck veya başka bir Stream Deck yazılımına ihtiyaç duymaz. **Aynı anda OpenDeck ile
 çalıştırmayın**; iki program cihaza çizmeye çalışır ve ekran karışır.
 
+![N4 Pro şematik çizimi: şerit, on tuş ve dört düğme](docs/images/device.png)
+
+*Cihazın şematik çizimi: şerit ve tuş görselleri çizicinin gerçek çıktısıdır
+(`config.example.toml`), fotoğraf değildir.*
+
+## Ekran görüntüleri
+
+![Ayar penceresi tanıtımı](docs/images/demo.gif)
+
+*Tanıtım: tuş seçme, paletten kısayol bırakma, şerit karosu düzenleme, metin karosu ekleme, düğme
+eylemleri, durumlu tuş sayfası, genel ayarlar ve günlük. ([MP4 sürümü](docs/images/demo.mp4))*
+
+| | |
+|---|---|
+| ![Cihaz sekmesi (Türkçe)](docs/images/gui-device-tr.png) *Cihaz sekmesi, Türkçe* | ![Cihaz sekmesi (İngilizce)](docs/images/gui-device-en.png) *Cihaz sekmesi, İngilizce* |
+| ![Tuş düzenleyici](docs/images/gui-key-editor.png) *Tuş özellikleri: etiket, simge, uygulama seçici* | ![Şerit düzenleyici](docs/images/gui-strip-editor.png) *Şerit karosu düzenleyici; karo sığmayınca 784 px çubuğu kırmızıya döner* |
+| ![Düğme düzenleyici](docs/images/gui-knob-editor.png) *Düğme çevirme / basma eylemleri* | ![Durumlu tuş](docs/images/gui-stateful-key-tr.png) *Durumlu tuş (mikrofon), açık/kapalı simge ve etiket alanları* |
+| ![Genel ayarlar](docs/images/gui-settings.png) *Genel ayarlar* | ![Şerit önizlemesi](docs/images/strip-preview.png) *`n4bar preview` çıktısı: cihaza gönderilen 800x148 şerit görseli* |
+
+Görseller `tools/capture_screenshots.py` ve `tools/device_mockup.py` ile üretilir.
+
 ## Gereksinimler (CachyOS / Arch)
 
 ```bash
