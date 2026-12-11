@@ -1,7 +1,7 @@
 // n4bar Activate: D-Bus org.n4bar.Activate
-//   Activate(app_id)   : uygulama calisiyorsa son penceresini one getirir, degilse baslatir
-//   IsRunning(app_id)  : calisiyor mu
-//   ListRunning()      : calisan uygulama kimlikleri
+//   Activate(app_id)   : raises the app's most recent window if it is running, otherwise launches it
+//   IsRunning(app_id)  : whether the app is running
+//   ListRunning()      : IDs of running apps
 import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -48,8 +48,8 @@ export class Impl {
     }
 
     _focusWindow(win) {
-        // Dis kaynakli (D-Bus) istekte kullanici zaman damgasi olmadigi icin
-        // meta_window_activate "X hazir" bildirimine duser. Odagi dogrudan veriyoruz.
+        // An external (D-Bus) request carries no user timestamp, so
+        // meta_window_activate degrades to an "X is ready" notification. We set focus directly.
         const t = global.get_current_time();
         if (win.minimized)
             win.unminimize();
@@ -71,7 +71,7 @@ export class Impl {
         if (app.state === Shell.AppState.RUNNING) {
             const wins = app.get_windows().filter(w => !w.skip_taskbar);
             if (wins.length) {
-                // get_windows() en son kullanilani basa koyar
+                // get_windows() puts the most recently used window first
                 this._focusWindow(wins[0]);
                 return true;
             }

@@ -1,101 +1,102 @@
-"""Eylem ve serit bileseni tanimlari: palet girdileri, varsayilan degerler, alan listeleri.
+"""Action and strip widget definitions: palette entries, default values, field lists.
 
-Alan tipleri: ("entry", key, baslik, varsayilan, aciklama)
-              ("spin",  key, baslik, varsayilan, (min, max, adim, basamak))
-              ("switch", key, baslik, varsayilan)
-              ("combo", key, baslik, varsayilan, [(deger, etiket), ...])
-              ("app", key, baslik)           -> .desktop secici
-              ("hotkey", key, baslik)        -> kisayol kaydedici
-              ("mode", (anahtar1, anahtar2), baslik, [(anahtar, etiket, varsayilan, aralik)])  -> delta/goto gibi tek secimli
+Field types: ("entry", key, title, default, description)
+              ("spin",  key, title, default, (min, max, step, digits))
+              ("switch", key, title, default)
+              ("combo", key, title, default, [(value, label), ...])
+              ("app", key, title)           -> .desktop picker
+              ("hotkey", key, title)        -> hotkey recorder
+              ("mode", (key1, key2), title, [(key, label, default, range)])  -> single-choice, like delta/goto
 """
 from __future__ import annotations
 
 from ..app import DEFAULT_WIDTHS, STATEFUL
+from ..i18n import _
 
-MEDIA_ACTIONS = [("playpause", "Oynat / Duraklat"), ("next", "Sonraki parça"), ("prev", "Önceki parça"),
-                 ("stop", "Durdur"), ("play", "Oynat"), ("pause", "Duraklat"),
-                 ("mute", "Sessiz (tuş)"), ("volumeup", "Ses + (tuş)"), ("volumedown", "Ses - (tuş)")]
+MEDIA_ACTIONS = [("playpause", _("Play / Pause")), ("next", _("Next track")), ("prev", _("Previous track")),
+                 ("stop", _("Stop")), ("play", _("Play")), ("pause", _("Pause")),
+                 ("mute", _("Mute (key)")), ("volumeup", _("Volume up (key)")), ("volumedown", _("Volume down (key)"))]
 
-# ---- eylemler (tus, dugme, serit karosu, on_tap) ----
+# ---- actions (key, knob, strip tile, on_tap) ----
 ACTIONS: dict[str, dict] = {
-    "app": dict(label="Uygulama", icon="application-x-executable",
-                desc="Kurulu bir uygulamayı açar; açıksa penceresini öne getirir",
+    "app": dict(label=_("Application"), icon="application-x-executable",
+                desc=_("Launches an installed application; raises its window if already running"),
                 defaults={"desktop": ""},
-                fields=[("app", "desktop", "Uygulama"),
-                        ("switch", "new_window", "Her zaman yeni pencere", False)]),
-    "command": dict(label="Komut", icon="utilities-terminal", desc="Kabuk komutu çalıştırır",
+                fields=[("app", "desktop", _("Application")),
+                        ("switch", "new_window", _("Always open a new window"), False)]),
+    "command": dict(label=_("Command"), icon="utilities-terminal", desc=_("Runs a shell command"),
                     defaults={"command": ""},
-                    fields=[("entry", "command", "Komut", "", "örn. flatpak run org.gimp.GIMP")]),
-    "url": dict(label="URL", icon="web-browser", desc="Bağlantıyı varsayılan tarayıcıda açar",
+                    fields=[("entry", "command", _("Command"), "", _("e.g. flatpak run org.gimp.GIMP"))]),
+    "url": dict(label="URL", icon="web-browser", desc=_("Opens the link in the default browser"),
                 defaults={"url": "https://"},
-                fields=[("entry", "url", "Adres", "https://", "")]),
-    "hotkey": dict(label="Klavye kısayolu", icon="input-keyboard", desc="Tuş kombinasyonu gönderir (uinput)",
+                fields=[("entry", "url", _("Address"), "https://", "")]),
+    "hotkey": dict(label=_("Keyboard shortcut"), icon="input-keyboard", desc=_("Sends a key combination (uinput)"),
                    defaults={"keys": ""},
-                   fields=[("hotkey", "keys", "Kısayol")]),
-    "media": dict(label="Medya", icon="multimedia-player", desc="Oynat/duraklat, sonraki, önceki...",
+                   fields=[("hotkey", "keys", _("Shortcut"))]),
+    "media": dict(label=_("Media"), icon="multimedia-player", desc=_("Play/pause, next, previous..."),
                   defaults={"action": "playpause"},
-                  fields=[("combo", "action", "Medya eylemi", "playpause", MEDIA_ACTIONS)]),
-    "volume": dict(label="Ses ±", icon="audio-volume-high", desc="Sesi artırır/azaltır ya da sabit değere ayarlar",
+                  fields=[("combo", "action", _("Media action"), "playpause", MEDIA_ACTIONS)]),
+    "volume": dict(label=_("Volume ±"), icon="audio-volume-high", desc=_("Raises/lowers the volume or sets a fixed level"),
                    defaults={"delta": 5},
-                   fields=[("mode", ("delta", "set"), "Ses",
-                            [("delta", "Değiştir (±%)", 5, (-100, 100, 1)), ("set", "Sabitle (%)", 50, (0, 100, 1))])]),
-    "mute": dict(label="Sessiz", icon="audio-volume-muted", desc="Hoparlörü sessize alır / açar (durumlu)", defaults={}, fields=[]),
-    "mic": dict(label="Mikrofon", icon="microphone-sensitivity-high", desc="Tüm mikrofonları kapatır / açar (durumlu)", defaults={}, fields=[]),
-    "camera": dict(label="Kamera", icon="camera-web", desc="Kamerayı kapatır / açar (uvcvideo, sudo kuralı gerekir)", defaults={}, fields=[]),
-    "dnd": dict(label="Rahatsız etme", icon="notifications-disabled", desc="GNOME bildirim afişlerini kapatır / açar", defaults={}, fields=[]),
-    "lock": dict(label="Kilit", icon="system-lock-screen", desc="Oturumu kilitler", defaults={}, fields=[]),
-    "page": dict(label="Şerit sayfası", icon="go-next", desc="Dokunmatik şerit sayfasını değiştirir",
+                   fields=[("mode", ("delta", "set"), _("Volume"),
+                            [("delta", _("Change (±%)"), 5, (-100, 100, 1)), ("set", _("Set (%)"), 50, (0, 100, 1))])]),
+    "mute": dict(label=_("Mute"), icon="audio-volume-muted", desc=_("Mutes / unmutes the speaker (stateful)"), defaults={}, fields=[]),
+    "mic": dict(label=_("Microphone"), icon="microphone-sensitivity-high", desc=_("Mutes / unmutes all microphones (stateful)"), defaults={}, fields=[]),
+    "camera": dict(label=_("Camera"), icon="camera-web", desc=_("Disables / enables the camera (uvcvideo, needs a sudo rule)"), defaults={}, fields=[]),
+    "dnd": dict(label=_("Do not disturb"), icon="notifications-disabled", desc=_("Turns GNOME notification banners off / on"), defaults={}, fields=[]),
+    "lock": dict(label=_("Lock"), icon="system-lock-screen", desc=_("Locks the session"), defaults={}, fields=[]),
+    "page": dict(label=_("Strip page"), icon="go-next", desc=_("Switches the touch strip page"),
                  defaults={"delta": 1},
-                 fields=[("mode", ("delta", "goto"), "Sayfa",
-                          [("delta", "İleri / geri (adım)", 1, (-10, 10, 1)), ("goto", "Belirli sayfa (no)", 1, (1, 50, 1))])]),
-    "keypage": dict(label="Tuş sayfası", icon="input-keyboard", desc="Tuş sayfasını değiştirir",
+                 fields=[("mode", ("delta", "goto"), _("Page"),
+                          [("delta", _("Forward / back (steps)"), 1, (-10, 10, 1)), ("goto", _("Specific page (number)"), 1, (1, 50, 1))])]),
+    "keypage": dict(label=_("Key page"), icon="input-keyboard", desc=_("Switches the key page"),
                     defaults={"delta": 1},
-                    fields=[("mode", ("delta", "goto"), "Tuş sayfası",
-                             [("delta", "İleri / geri (adım)", 1, (-10, 10, 1)), ("goto", "Belirli sayfa (no)", 1, (1, 50, 1))])]),
-    "brightness": dict(label="Parlaklık", icon="display-brightness", desc="Cihaz ekran parlaklığı",
+                    fields=[("mode", ("delta", "goto"), _("Key page"),
+                             [("delta", _("Forward / back (steps)"), 1, (-10, 10, 1)), ("goto", _("Specific page (number)"), 1, (1, 50, 1))])]),
+    "brightness": dict(label=_("Brightness"), icon="display-brightness", desc=_("Device screen brightness"),
                        defaults={"delta": 10},
-                       fields=[("mode", ("delta", "set"), "Parlaklık",
-                                [("delta", "Değiştir (±)", 10, (-100, 100, 1)), ("set", "Sabitle", 60, (0, 100, 1))])]),
-    "sleep": dict(label="Ekran uyku", icon="video-display", desc="Cihaz ekranını kapatır / açar (durumlu)", defaults={}, fields=[]),
+                       fields=[("mode", ("delta", "set"), _("Brightness"),
+                                [("delta", _("Change (±)"), 10, (-100, 100, 1)), ("set", _("Set"), 60, (0, 100, 1))])]),
+    "sleep": dict(label=_("Screen sleep"), icon="video-display", desc=_("Turns the device screen off / on (stateful)"), defaults={}, fields=[]),
 }
 
-# ---- serit bilesenleri (widget) ----
+# ---- strip components (widgets) ----
 WIDGETS: dict[str, dict] = {
-    "clock": dict(label="Saat", icon="preferences-system-time", desc="Saat, altında tarih (strftime)",
+    "clock": dict(label=_("Clock"), icon="preferences-system-time", desc=_("Time with the date below (strftime)"),
                   defaults={"format": "%H:%M", "sub": "%d %b %a"},
-                  fields=[("entry", "format", "Saat biçimi", "%H:%M", "strftime, örn. %H:%M"),
-                          ("entry", "sub", "Alt satır", "%d %b %A", "strftime, örn. %d %b %a")]),
-    "date": dict(label="Tarih", icon="x-office-calendar", desc="Tarih ve gün adı",
+                  fields=[("entry", "format", _("Time format"), "%H:%M", _("strftime, e.g. %H:%M")),
+                          ("entry", "sub", _("Second line"), "%d %b %A", _("strftime, e.g. %d %b %a"))]),
+    "date": dict(label=_("Date"), icon="x-office-calendar", desc=_("Date and weekday"),
                  defaults={"format": "%d.%m"},
-                 fields=[("entry", "format", "Tarih biçimi", "%d.%m", "strftime")]),
-    "cpu": dict(label="CPU", icon="utilities-system-monitor", desc="İşlemci kullanımı ve çubuk",
-                defaults={}, fields=[("entry", "label", "Başlık", "CPU", "")]),
-    "gpu": dict(label="GPU", icon="video-display", desc="GPU kullanımı, sıcaklık, VRAM",
-                defaults={}, fields=[("entry", "label", "Başlık", "GPU", "")]),
-    "ram": dict(label="RAM", icon="drive-harddisk", desc="Bellek kullanımı",
-                defaults={}, fields=[("entry", "label", "Başlık", "RAM", "")]),
-    "volume_widget": dict(label="Ses göstergesi", icon="audio-volume-high", type="volume",
-                          desc="Ses yüzdesi ve çubuk; dokununca sessize alır",
+                 fields=[("entry", "format", _("Date format"), "%d.%m", "strftime")]),
+    "cpu": dict(label="CPU", icon="utilities-system-monitor", desc=_("CPU usage with a bar"),
+                defaults={}, fields=[("entry", "label", _("Title"), "CPU", "")]),
+    "gpu": dict(label="GPU", icon="video-display", desc=_("GPU usage, temperature, VRAM"),
+                defaults={}, fields=[("entry", "label", _("Title"), "GPU", "")]),
+    "ram": dict(label="RAM", icon="drive-harddisk", desc=_("Memory usage"),
+                defaults={}, fields=[("entry", "label", _("Title"), "RAM", "")]),
+    "volume_widget": dict(label=_("Volume meter"), icon="audio-volume-high", type="volume",
+                          desc=_("Volume percentage and bar; tap to mute"),
                           defaults={"on_tap": {"type": "mute"}},
-                          fields=[("entry", "label", "Başlık", "Ses", "")]),
-    "text": dict(label="Metin / komut çıktısı", icon="text-x-generic", desc="Sabit metin ya da komut çıktısının ilk satırı",
-                 defaults={"text": "Merhaba"},
-                 fields=[("entry", "label", "Başlık", "", "isteğe bağlı küçük başlık"),
-                         ("entry", "text", "Metin", "", "sabit metin (komut boşsa)"),
-                         ("entry", "command", "Komut", "", "çıktısının ilk satırı gösterilir"),
-                         ("spin", "interval", "Yenileme (sn)", 5, (1, 3600, 1, 0)),
-                         ("spin", "size", "Yazı boyutu", 28, (10, 90, 1, 0))]),
-    "spacer": dict(label="Boşluk", icon="view-more-horizontal", desc="Görünmez boşluk", defaults={}, fields=[]),
+                          fields=[("entry", "label", _("Title"), _("Volume"), "")]),
+    "text": dict(label=_("Text / command output"), icon="text-x-generic", desc=_("Fixed text or the first line of a command's output"),
+                 defaults={"text": "Hello"},
+                 fields=[("entry", "label", _("Title"), "", _("optional small title")),
+                         ("entry", "text", _("Text"), "", _("fixed text (used when command is empty)")),
+                         ("entry", "command", _("Command"), "", _("first line of its output is shown")),
+                         ("spin", "interval", _("Refresh (s)"), 5, (1, 3600, 1, 0)),
+                         ("spin", "size", _("Font size"), 28, (10, 90, 1, 0))]),
+    "spacer": dict(label=_("Spacer"), icon="view-more-horizontal", desc=_("Invisible gap"), defaults={}, fields=[]),
 }
 
-WIDGET_TYPES = {v.get("type", k) for k, v in WIDGETS.items()}       # config'teki type degerleri
-STRIP_ACTION_TYPES = [t for t in ACTIONS if t != "volume"]           # "volume" seritte gostergedir
+WIDGET_TYPES = {v.get("type", k) for k, v in WIDGETS.items()}       # type values in the config
+STRIP_ACTION_TYPES = [t for t in ACTIONS if t != "volume"]           # "volume" is an indicator on the strip
 KEY_ACTION_TYPES = list(ACTIONS)
 KNOB_ACTION_TYPES = list(ACTIONS)
 
 PALETTE = [
-    ("Eylemler", [(t, ACTIONS[t]) for t in ACTIONS]),
-    ("Şerit bileşenleri", [(k, WIDGETS[k]) for k in WIDGETS]),
+    (_("Actions"), [(t, ACTIONS[t]) for t in ACTIONS]),
+    (_("Strip widgets"), [(k, WIDGETS[k]) for k in WIDGETS]),
 ]
 
 
@@ -109,11 +110,11 @@ def type_label(t: str) -> str:
             return v["label"]
     if t in ACTIONS:
         return ACTIONS[t]["label"]
-    return t or "Yok"
+    return t or _("None")
 
 
 def action_label(t: str) -> str:
-    """Eylem baglaminda etiket (tus/dugme): 'volume' -> 'Ses ±'."""
+    """Label in an action context (key/knob): 'volume' -> 'Ses ±'."""
     if t in ACTIONS:
         return ACTIONS[t]["label"]
     return type_label(t)
@@ -127,13 +128,13 @@ def type_icon(t: str) -> str:
 
 
 def new_action(pid: str) -> dict:
-    """Tus/dugme/on_tap icin yeni eylem sozlugu."""
+    """New action dict for key/knob/on_tap."""
     spec = ACTIONS[pid]
     return {"type": pid, **{k: (dict(v) if isinstance(v, dict) else v) for k, v in spec["defaults"].items()}}
 
 
 def new_strip_item(pid: str) -> dict:
-    """Palet girdisinden serit karosu."""
+    """Strip tile from a palette entry."""
     spec = palette_entry(pid)
     t = spec.get("type", pid)
     item = {"type": t}
@@ -147,7 +148,7 @@ def new_strip_item(pid: str) -> dict:
 
 
 def strip_spec_for(t: str) -> dict:
-    """Serit karosu tipi -> alan tanimi (widget veya eylem)."""
+    """Strip tile type -> field definition (widget or action)."""
     for k, v in WIDGETS.items():
         if v.get("type", k) == t:
             return v
@@ -155,7 +156,7 @@ def strip_spec_for(t: str) -> dict:
 
 
 def summarize(action: dict | None) -> str:
-    """Eylemin kisa ozeti (dugme kartlari, listeler)."""
+    """Short summary of an action (knob cards, lists)."""
     if not action:
         return "—"
     t = action.get("type", "")

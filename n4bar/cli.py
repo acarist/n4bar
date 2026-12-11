@@ -1,7 +1,8 @@
-"""Komut satiri: n4bar run | events | test-strip | preview | gui"""
+"""Command line: n4bar run | events | test-strip | preview | gui"""
 from __future__ import annotations
 
 import argparse
+import locale
 import sys
 import time
 
@@ -10,7 +11,7 @@ def cmd_list(_a) -> int:
     from .hidraw import enumerate_devices
     devs = enumerate_devices()
     if not devs:
-        print("Cihaz bulunamadi (5548:1021/1008/1023, udev kurali ve kablo kontrol edin)")
+        print("No device found (5548:1021/1008/1023; check the udev rule and the cable)")
         return 1
     for d in devs:
         print(d)
@@ -21,9 +22,9 @@ def cmd_events(a) -> int:
     from .protocol import N4Pro
     dev = N4Pro.open_first()
     if dev is None:
-        print("Cihaz bulunamadi"); return 1
-    print(f"Bagli: {dev.info}  firmware={dev.firmware}")
-    print("Olaylar dinleniyor (Ctrl-C ile cikis)...")
+        print("No device found"); return 1
+    print(f"Connected: {dev.info}  firmware={dev.firmware}")
+    print("Listening for events (Ctrl-C to quit)...")
     t_end = time.time() + a.seconds if a.seconds else None
     try:
         while t_end is None or time.time() < t_end:
@@ -44,14 +45,14 @@ def cmd_test_strip(a) -> int:
     from .render import test_pattern
     dev = N4Pro.open_first()
     if dev is None:
-        print("Cihaz bulunamadi"); return 1
-    print(f"Bagli: {dev.info} firmware={dev.firmware}")
+        print("No device found"); return 1
+    print(f"Connected: {dev.info} firmware={dev.firmware}")
     dev.initialize()
     img = test_pattern(STRIP_SIZE)
     if a.out:
-        img.save(a.out); print("onizleme:", a.out)
+        img.save(a.out); print("preview:", a.out)
     dev.set_strip(img)
-    print("Serite test deseni gonderildi.")
+    print("Test pattern sent to the strip.")
     dev.close()
     return 0
 
@@ -61,7 +62,7 @@ def cmd_preview(a) -> int:
     app = App(a.config, headless=True)
     img = app.render_strip()
     img.save(a.out)
-    print("yazildi:", a.out)
+    print("written:", a.out)
     return 0
 
 
@@ -77,27 +78,31 @@ def cmd_run(a) -> int:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="n4bar", description="Mirabox N4 Pro bagimsiz dokunmatik serit/tus araci")
+    p = argparse.ArgumentParser(prog="n4bar", description="Standalone touch strip / key tool for the Mirabox Stream Dock N4 Pro")
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list", help="bagli cihazlari listele").set_defaults(fn=cmd_list)
-    e = sub.add_parser("events", help="ham olaylari yazdir (hata ayiklama)")
-    e.add_argument("--seconds", type=float, default=0, help="bu kadar saniye sonra cik")
-    e.add_argument("--raw", action="store_true", help="ham baytlari da goster")
+    sub.add_parser("list", help="list connected devices").set_defaults(fn=cmd_list)
+    e = sub.add_parser("events", help="print raw events (debugging)")
+    e.add_argument("--seconds", type=float, default=0, help="exit after this many seconds")
+    e.add_argument("--raw", action="store_true", help="also show raw bytes")
     e.set_defaults(fn=cmd_events)
-    t = sub.add_parser("test-strip", help="serite numarali test deseni ciz")
-    t.add_argument("--out", help="deseni PNG olarak da kaydet")
+    t = sub.add_parser("test-strip", help="draw a numbered test pattern on the strip")
+    t.add_argument("--out", help="also save the pattern as PNG")
     t.set_defaults(fn=cmd_test_strip)
-    v = sub.add_parser("preview", help="config'e gore seridi PNG'ye ciz (cihaz gerekmez)")
+    v = sub.add_parser("preview", help="render the strip to PNG from the config (no device needed)")
     v.add_argument("--config", default=None)
     v.add_argument("--out", default="strip-preview.png")
     v.set_defaults(fn=cmd_preview)
-    g = sub.add_parser("gui", help="ayar arayuzunu ac (GTK4/libadwaita)")
+    g = sub.add_parser("gui", help="open the settings window (GTK4/libadwaita)")
     g.add_argument("--config", default=None)
-    g.add_argument("--quit-after", type=float, default=0, help=argparse.SUPPRESS)   # test: N sn sonra kapan
-    g.add_argument("--screenshot", default=None, help=argparse.SUPPRESS)            # test: kapanmadan PNG kaydet
+    g.add_argument("--quit-after", type=float, default=0, help=argparse.SUPPRESS)   # testing: quit after N seconds
+    g.add_argument("--screenshot", default=None, help=argparse.SUPPRESS)            # testing: save a PNG before quitting
     g.set_defaults(fn=cmd_gui)
-    r = sub.add_parser("run", help="servisi calistir")
+    r = sub.add_parser("run", help="run the service")
     r.add_argument("--config", default=None)
     r.set_defaults(fn=cmd_run)
     a = p.parse_args(argv)
+    try:
+        locale.setlocale(locale.LC_TIME, "")   # localized month/weekday names in strftime
+    except locale.Error:
+        pass
     return a.fn(a)

@@ -1,162 +1,193 @@
 # n4bar
 
-Mirabox Stream Dock **N4 Pro / N4 Pro E** (USB `5548:1021`, `5548:1008`) için bağımsız bir
-Linux aracı. Üretici yazılımı Linux'ta yok; bu araç cihazla doğrudan USB-HID üzerinden konuşur
-ve dokunmatik şeridi üreticinin "Touch Bar Mode"una benzer şekilde kullanır:
+*Türkçe: [README.tr.md](README.tr.md)*
 
-- Şeritte **sayfalar**: parmakla sola/sağa kaydırınca sayfa değişir, sayfa adı kısa süre görünür.
-- Şerit karoları: **saat**, tarih, **CPU**, **RAM**, **ses** (çubuk + yüzde), serbest metin /
-  komut çıktısı, ve dokununca çalışan eylemler (uygulama, komut, URL, klavye kısayolu, medya).
-- 10 fiziksel tuş: simge + etiket + eylem; **tuş sayfaları** (örn. Uygulamalar / Toplantı), düğmeyle geçiş.
-- Durumlu tuşlar: hoparlör, mikrofon, kamera, rahatsız etme kapalıyken tuş kırmızıya döner.
-- 4 döner düğme: sola/sağa çevirme ve basma eylemleri (ses, parlaklık, sayfa, medya...).
-- Düğme LED renkleri, ekran parlaklığı, titreşim, boşta karartma.
+A standalone Linux tool for the Mirabox Stream Dock **N4 Pro / N4 Pro E** (USB `5548:1021`,
+`5548:1008`). There is no vendor software for Linux; n4bar talks to the device directly over
+USB-HID and drives the touch strip much like the vendor's "Touch Bar Mode":
 
-OpenDeck veya başka bir Stream Deck yazılımına ihtiyaç duymaz. **Aynı anda OpenDeck ile
-çalıştırmayın**; iki program cihaza çizmeye çalışır ve ekran karışır.
+- **Pages** on the strip: swipe left/right to switch, the page name flashes briefly.
+- Strip tiles: **clock**, date, **CPU**, **GPU**, **RAM**, **volume** (bar + percent), free text /
+  command output, and tap-to-run actions (application, command, URL, keyboard shortcut, media).
+- 10 physical keys: icon + label + action; **key pages** (e.g. Apps / Meeting) switched with a knob.
+- Stateful keys: speaker, microphone, camera and do-not-disturb turn red when muted/disabled.
+- 4 rotary knobs: rotate left/right and press actions (volume, brightness, page, media...).
+- Knob LED colors, screen brightness, vibration, idle dimming.
+- A **settings window** (`n4bar gui`, GTK4 + libadwaita) with drag-and-drop editing and live previews.
+- Interface languages: English and Turkish (picked from the system locale, see [Languages](#languages)).
 
-## Gereksinimler (CachyOS / Arch)
+It does not need OpenDeck or any other Stream Deck software. **Do not run it alongside OpenDeck**;
+both programs would draw to the device and the screen gets garbled.
+
+## Requirements (CachyOS / Arch)
 
 ```bash
 sudo pacman -S python-pillow python-psutil python-evdev librsvg
+sudo pacman -S python-gobject gtk4 libadwaita     # settings window (usually present on GNOME)
 ```
 
-- `python-pillow`: zorunlu (çizim)
-- `python-psutil`: isteğe bağlı (CPU/RAM; yoksa /proc okunur)
-- `python-evdev`: `hotkey` ve `media` eylemleri için (uinput sanal klavye)
-- `librsvg` (`rsvg-convert`): SVG simgeler için
+- `python-pillow`: required (rendering)
+- `python-psutil`: optional (CPU/RAM; falls back to /proc)
+- `python-evdev`: for `hotkey` and `media` actions (uinput virtual keyboard)
+- `librsvg` (`rsvg-convert`): SVG icons
+- `python-gobject`, `gtk4`, `libadwaita`: the `n4bar gui` settings window
 
-## Kurulum
+## Installation
 
 ```bash
 ./install.sh
 ```
 
-Bu adım `~/.local/bin/n4bar` başlatıcısını, `~/.config/n4bar/config.toml` örnek ayarını,
-`n4bar.service` systemd kullanıcı servisini ve uygulama menüsüne **n4bar Ayarları** kısayolunu kurar.
-Cihaz için udev kuralı yoksa sudo ile ekler.
+This installs the `~/.local/bin/n4bar` launcher, the example `~/.config/n4bar/config.toml`, the
+`n4bar.service` systemd user unit and an **n4bar Settings** entry in the application menu. If the
+udev rule for the device is missing it is added with sudo.
 
 ```bash
-n4bar run                              # önce elle deneyin, Ctrl-C ile çıkın
-systemctl --user enable --now n4bar    # oturum açılınca otomatik başlasın
+n4bar run                              # try it by hand first, quit with Ctrl-C
+systemctl --user enable --now n4bar    # start automatically with the session
 ```
 
-## Komutlar
+## Commands
 
-| Komut | İşlev |
+| Command | Purpose |
 |---|---|
-| `n4bar gui` | grafik ayar arayüzü (bkz. [Ayar arayüzü](#ayar-arayüzü)) |
-| `n4bar list` | bağlı cihazları gösterir |
-| `n4bar events --raw` | ham olayları yazdırır (dokunma X/Y, kaydırma, düğme kodları) |
-| `n4bar test-strip` | şeride numaralı test deseni çizer |
-| `n4bar preview --out strip.png` | config'e göre şeridi PNG'ye çizer, cihaz gerekmez |
-| `n4bar run` | servis döngüsü |
+| `n4bar gui` | graphical settings window (see [Settings window](#settings-window)) |
+| `n4bar list` | show connected devices |
+| `n4bar events --raw` | print raw events (touch X/Y, swipes, knob codes) |
+| `n4bar test-strip` | draw a numbered test pattern on the strip |
+| `n4bar preview --out strip.png` | render the strip to a PNG from the config, no device needed |
+| `n4bar run` | the service loop |
 
-Askıya alma sonrası cihaz kendi ekranını sıfırlar; n4bar dönüşü saat sıçramasından algılayıp cihazı yeniden başlatır. Ayrıca `full_refresh_seconds` (varsayılan 300) aralığıyla tüm görselleri yeniden gönderir.
+After suspend the device resets its screen; n4bar detects the resume from the clock jump and
+re-initializes the device. All images are also re-sent every `full_refresh_seconds` (default 300).
 
-## Ayar arayüzü
+## Settings window
 
-`n4bar gui` (uygulama menüsünde **n4bar Ayarları**) üreticinin Stream Dock uygulamasına benzer,
-GTK4 + libadwaita ile yazılmış bir ayar penceresi açar:
+`n4bar gui` (**n4bar Settings** in the application menu) opens a GTK4 + libadwaita window that
+works much like the vendor's Stream Dock app:
 
-- **Cihaz** sekmesi: tuş sayfası seçilebilir 2x5 tuş ızgarası, 800x148 şerit önizlemesi ve 4 düğme.
-  Görseller servisle **aynı çizici** (`App.render_key` / `render_strip`) ile üretilir; pencere cihaza
-  dokunmaz, cihazı yalnızca servis kullanır.
-- Soldaki **palet**: eylemler (uygulama, komut, URL, kısayol, medya, ses, sessiz, mikrofon, kamera,
-  rahatsız etme, kilit, sayfa, tuş sayfası, parlaklık, ekran uyku) ve şerit bileşenleri (saat, tarih,
-  CPU, GPU, RAM, ses göstergesi, metin/komut çıktısı, boşluk). Bir girdiyi tuşa ya da şeride
-  **sürükleyip bırakın**; ya da hedefi seçip paletteki girdiye **çift tıklayın**. Şeritteki karolar
-  sürüklenerek sıralanır; 784 px bütçe çubukta görünür, sığmayan karolar kırmızı listelenir.
-- Sağdaki **özellik paneli**: etiket, simge (sistem simge temalarında arama + dosya seçme), eylem
-  tipine göre alanlar (kurulu `.desktop` listesi, kısayol yakalayıcı, medya eylemi, ses/parlaklık
-  delta, sayfa hedefi...), durumlu eylemler için `icon_on/icon_off/label_on/label_off`.
-- Sayfa çubukları: şerit ve tuş sayfalarını ekle / sil / yeniden adlandır / sırala. Düğme kartına
-  tıklayınca sola/sağa çevirme ve basma eylemleri düzenlenir.
-- **Genel ayarlar**: parlaklık, LED parlaklığı ve 4 LED rengi, titreşim, boşta karartma, tam
-  yenileme aralığı, kaydırma yönü, tema, GPU kartı, sayfa adı gösterim süresi.
-- **Günlük**: `journalctl --user -u n4bar` çıktısı.
-- Başlık çubuğu: servis durumu ve başlat/durdur/yeniden başlat; **Kaydet ve Uygula** config.toml'u
-  yazar (önce `config.toml.bak` yedeği alır) ve servisi yeniden başlatır. Menüden içe/dışa aktarma ve
-  `config.example.toml`'a dönme. Kaydedilmemiş değişiklik varsa kapanırken sorar.
+- **Device** tab: a 2x5 key grid with a key-page selector, the 800x148 strip preview and the four
+  knobs. Images are produced by the **same renderer** as the service (`App.render_key` /
+  `render_strip`); the window never touches the device, only the service does.
+- The **palette** on the left: actions (application, command, URL, shortcut, media, volume, mute,
+  microphone, camera, do not disturb, lock, page, key page, brightness, screen sleep) and strip
+  widgets (clock, date, CPU, GPU, RAM, volume meter, text/command output, spacer). **Drag** an entry
+  onto a key or the strip, or select the target and **double-click** the palette entry. Strip tiles
+  can be reordered by dragging; the 784 px budget is shown as a bar and tiles that do not fit are
+  listed in red.
+- The **properties** panel on the right: label, icon (search the system icon themes or pick a file),
+  fields depending on the action type (installed `.desktop` list, shortcut recorder, media action,
+  volume/brightness delta, page target...), and `icon_on/icon_off/label_on/label_off` for stateful
+  actions.
+- Page bars: add / delete / rename / reorder strip pages and key pages. Click a knob card to edit
+  its rotate-left / rotate-right / press actions.
+- **General settings**: brightness, LED brightness and the four LED colors, vibration, idle dimming,
+  full refresh interval, swipe direction, theme, GPU card, page-name display time.
+- **Log**: output of `journalctl --user -u n4bar`.
+- Header bar: service status with start/stop/restart; **Save and apply** writes config.toml (after
+  taking a `config.toml.bak` backup) and restarts the service. The menu offers import/export and a
+  reset to `config.example.toml`. Unsaved changes are confirmed on close.
 
-Gereksinim: `sudo pacman -S python-gobject gtk4 libadwaita` (GNOME masaüstünde genellikle kurulu).
-Arayüzün yazdığı TOML, `n4bar/tomlwrite.py` ile üretilir; yorumlar korunmaz ama tüm alanlar aynen
-yazılır (`tests/test_config_roundtrip.py`, `python3 -m unittest`).
+The TOML is written by `n4bar/tomlwrite.py`; comments are not preserved but every field is kept
+(`tests/test_config_roundtrip.py`, `python3 -m unittest`).
 
-## Yapılandırma
+## Languages
 
-Dosya: `~/.config/n4bar/config.toml` (örnek: `config.example.toml`). Değişiklikten sonra
-`systemctl --user restart n4bar` (ya da `n4bar gui` → Kaydet ve Uygula).
+The window and the texts drawn on the device (e.g. "Muted", "Mic off") follow the system language:
+Turkish when the locale is `tr_*`, English otherwise. Override with `N4BAR_LANG=tr n4bar gui` (or
+set `Environment=N4BAR_LANG=tr` in the service unit). Translations live in `n4bar/locale/<code>.json`;
+see [CONTRIBUTING.md](CONTRIBUTING.md) to add a language.
 
-Şerit 800 px geniştir. Her karonun `width` değeri (varsayılan 150) ve aralarda 10 px boşluk
-vardır; sığmayan karo uyarıyla atlanır. `n4bar preview` ile sayfayı görmeden önce deneyin.
+## Configuration
 
-Karo tipleri:
+File: `~/.config/n4bar/config.toml` (example: `config.example.toml`). After editing, run
+`systemctl --user restart n4bar` (or use *Save and apply* in `n4bar gui`).
 
-| type | alanlar | açıklama |
+The strip is 800 px wide. Each tile has a `width` (default 150) with a 10 px gap between tiles;
+tiles that do not fit are skipped with a warning. Check a page with `n4bar preview` before using it.
+
+Tile types:
+
+| type | fields | description |
 |---|---|---|
-| `clock` | `format`, `sub` | saat (strftime), altında tarih |
-| `date` | `format` | tarih |
-| `cpu`, `ram`, `gpu` | `label` | yüzde ve çubuk; GPU sıcaklık ve VRAM da gösterir (AMD sysfs / nvidia-smi) |
-| `volume` | `label`, `on_tap` | varsayılan ses çıkışı; dokununca sessize alır |
-| `text` | `text` veya `command`, `interval`, `size` | sabit metin ya da komut çıktısının ilk satırı |
-| `spacer` | `width` | boşluk |
-| `app` | `desktop`, `new_window` | `.desktop` adı; simge ve etiket oradan alınır. Uygulama açıksa penceresi öne gelir (GNOME uzantısı gerekir), `new_window = true` ile her zaman yeni pencere |
-| `command` | `command` | kabuk komutu |
+| `clock` | `format`, `sub` | time (strftime) with the date below |
+| `date` | `format` | date |
+| `cpu`, `ram`, `gpu` | `label` | percentage and bar; GPU also shows temperature and VRAM (AMD sysfs / nvidia-smi) |
+| `volume` | `label`, `on_tap` | default audio output; tap mutes |
+| `text` | `text` or `command`, `interval`, `size` | fixed text or the first line of a command's output |
+| `spacer` | `width` | gap |
+| `app` | `desktop`, `new_window` | `.desktop` name; icon and label come from it. If the app is running its window is raised (needs the GNOME extension); `new_window = true` always opens a new window |
+| `command` | `command` | shell command |
 | `url` | `url` | `xdg-open` |
-| `hotkey` | `keys` | örn. `ctrl+alt+t`, `super+a` |
+| `hotkey` | `keys` | e.g. `ctrl+alt+t`, `super+a` |
 | `media` | `action` | `playpause`, `next`, `prev`, `mute`, `volumeup`... |
-| `mute` | | sessiz aç/kapat |
-| `page` | `delta` veya `goto` | şerit sayfası değiştir |
-| `keypage` | `delta` veya `goto` | tuş sayfası değiştir |
-| `mic` | | tüm mikrofonları sessize al / aç |
-| `camera` | | kamerayı kapat / aç (uvcvideo; sudo kuralı gerekir, bkz. packaging/n4bar-sudoers) |
-| `dnd` | | GNOME bildirim afişlerini kapat / aç |
-| `lock` | | oturumu kilitle |
+| `mute` | | toggle speaker mute |
+| `page` | `delta` or `goto` | switch strip page |
+| `keypage` | `delta` or `goto` | switch key page |
+| `mic` | | mute / unmute all microphones |
+| `camera` | | disable / enable the camera (uvcvideo; needs a sudo rule, see packaging/n4bar-sudoers) |
+| `dnd` | | turn GNOME notification banners off / on |
+| `lock` | | lock the session |
 
-Tuş sayfaları `[[keypages]]` (her biri `name` ve `[[keypages.keys]]`, `index` 1..10, sol üstten; tek sayfa için eski `[[keys]]` de çalışır) ve düğme (`[[knobs]]`, `index` 1..4) eylemleri aynı
-tipleri `action = { type = "...", ... }` biçiminde kullanır. Ek eylemler: `volume`
-(`delta`/`set`), `brightness` (`delta`/`set`), `sleep` (ekranı kapat/aç).
+Key pages (`[[keypages]]`, each with `name` and `[[keypages.keys]]`, `index` 1..10 from the top
+left; a single legacy `[[keys]]` list still works) and knobs (`[[knobs]]`, `index` 1..4) use the same
+types in the form `action = { type = "...", ... }`. Extra actions: `volume` (`delta`/`set`),
+`brightness` (`delta`/`set`), `sleep` (screen off/on).
 
-Simge: tema adı (`firefox`, `utilities-terminal`, `media-playback-start`) ya da dosya yolu
-(`~/icons/x.png`). Tek renkli sembolik simgeler otomatik olarak tema metin rengine boyanır.
+Icons: a theme name (`firefox`, `utilities-terminal`, `media-playback-start`) or a file path
+(`~/icons/x.png`). Monochrome symbolic icons are tinted with the theme text color automatically.
 
-## Nasıl çalışıyor
+## How it works
 
-Panel tek bir 800x480 LCD'dir; dokunmatik şerit bunun 800x148 piksellik bölgesidir. Araç şeridi
-tek parça JPEG olarak `BGPIC` komutuyla çizer, tuşlara `BAT` ile 112x112 JPEG yükler, cihazın
-`ACK OK` / `ACK ARX` raporlarından tuş, düğme, dokunma (X/Y) ve kaydırma olaylarını çözer.
-Ayrıntılar `n4bar/protocol.py` içinde. Bu cihazda (firmware `V4.N4 Pro E_HJDF.02.015`)
-yatay kaydırma bazen `0x38`/`0x39`, bazen `0xB1`/`0xB2` kodlarıyla gelir; yön bu yüzden öncelikle parmak hareketinden (dokunma X farkı) hesaplanır.
+The panel is a single 800x480 LCD; the touch strip is its 800x148 region. The tool draws the strip
+as one JPEG with the `BGPIC` command, uploads 112x112 JPEGs to the keys with `BAT`, and decodes key,
+knob, touch (X/Y) and swipe events from the device's `ACK OK` / `ACK ARX` reports. Details are in
+`n4bar/protocol.py`. On this device (firmware `V4.N4 Pro E_HJDF.02.015`) horizontal swipes
+sometimes arrive as `0x38`/`0x39` and sometimes as `0xB1`/`0xB2`, so the direction is computed
+primarily from the finger movement (touch X delta).
 
-Kaynaklar: Mirabox resmi SDK (`StreamDock-Device-SDK`), `kriomant/mirabox`,
-`ambiso/opendeck-akp05` ve `mirajazz`.
+Sources: the official Mirabox SDK (`StreamDock-Device-SDK`), `kriomant/mirabox`,
+`ambiso/opendeck-akp05` and `mirajazz`.
 
-## Uygulama açıksa öne getirme (GNOME uzantısı)
+## Raising a running app (GNOME extension)
 
-Wayland'da bir pencereyi dışarıdan odaklamanın tek yolu GNOME Shell içinden geçer. `packaging/gnome-extension/n4bar-activate@n4bar` küçük bir uzantıdır: D-Bus'ta `org.n4bar.Activate` adını alır ve `Activate("firefox.desktop")` çağrısında Shell'in Dash tıklamasıyla aynı şeyi yapar (çalışıyorsa son pencereyi odaklar, değilse başlatır). `install.sh` uzantıyı kopyalayıp etkinleştirir; Wayland'da bazen oturumu kapatıp açmak gerekir. Uzantı yoksa `app` eylemi eski davranışa (`gtk-launch`) düşer.
+On Wayland the only way to focus a window from outside is through GNOME Shell.
+`packaging/gnome-extension/n4bar-activate@n4bar` is a tiny extension: it owns the D-Bus name
+`org.n4bar.Activate` and `Activate("firefox.desktop")` does what a Dash click does (focus the most
+recent window if running, otherwise launch). `install.sh` copies and enables it; on Wayland a
+logout/login is sometimes needed. Without the extension the `app` action falls back to `gtk-launch`.
 
-Elle test:
+Manual test:
 
 ```bash
 gdbus call --session --dest org.n4bar.Activate --object-path /org/n4bar/Activate --method org.n4bar.Activate.Activate firefox.desktop
 ```
 
-## Kamera tuşu için sudo kuralı
+## sudo rule for the camera key
 
-`camera` eylemi `uvcvideo` çekirdek modülünü kaldırıp yükler; root gerektirir. Şifresiz izin için:
+The `camera` action unloads/loads the `uvcvideo` kernel module, which needs root. For a
+password-less rule:
 
 ```bash
 sudo install -m 440 packaging/n4bar-sudoers /etc/sudoers.d/n4bar
 ```
 
-Dosyadaki kullanıcı adını kendinizinkiyle değiştirin. Kural olmadan tuş hata loglar, başka bir şey yapmaz.
+Replace the user name in the file with yours. Without the rule the key logs an error and does nothing.
 
-## Sorun giderme
+## Troubleshooting
 
-- `Cihaz bulunamadi`: `lsusb | grep 5548`, udev kuralı ve `ls -l /dev/hidraw*` izinlerine bakın.
-- Kısayollar çalışmıyor: `python-evdev` kurulu mu, `/dev/uinput` yazılabilir mi
-  (`packaging/40-n4bar.rules` uaccess verir; cihazı çıkarıp takın ya da yeniden giriş yapın).
-- Şerit bozuk/karışık: OpenDeck kapalı mı? `pgrep -a opendeck`.
-- Dokunma yanlış karoya gidiyor: `n4bar events --raw` ile X değerlerine bakın; karolar
-  config'deki sırayla soldan sağa dizilir.
+- `No device found`: check `lsusb | grep 5548`, the udev rule and the permissions of `ls -l /dev/hidraw*`.
+- Shortcuts do nothing: is `python-evdev` installed and `/dev/uinput` writable
+  (`packaging/40-n4bar.rules` grants uaccess; replug the device or log in again)?
+- Strip garbled: is OpenDeck closed? `pgrep -a opendeck`.
+- Taps hit the wrong tile: look at the X values with `n4bar events --raw`; tiles are laid out left to
+  right in config order.
+
+## Development
+
+```bash
+python3 -m unittest              # all tests (GUI tests are skipped without GTK)
+python3 tools/i18n_update.py     # sync translation catalogs with the sources
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).

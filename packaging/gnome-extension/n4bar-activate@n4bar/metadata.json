@@ -1,7 +1,7 @@
 {
   "uuid": "n4bar-activate@n4bar",
   "name": "n4bar Activate",
-  "description": "D-Bus uzerinden uygulamayi one getirir (calisiyorsa penceresini odaklar, degilse baslatir). n4bar Stream Dock araci icin.",
+  "description": "Brings an application to the front over D-Bus (focuses its window if running, otherwise launches it). For the n4bar Stream Dock tool.",
   "shell-version": ["47", "48", "49", "50", "51", "52"],
   "url": "https://github.com/acarist/n4bar",
   "version": 2

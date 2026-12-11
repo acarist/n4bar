@@ -1,8 +1,8 @@
-"""Minimal hidraw erisimi. Harici kutuphane gerektirmez (hidapi yok).
+"""Minimal hidraw access. No external library required (no hidapi).
 
-Cihaz: /sys/class/hidraw/hidrawN/device/uevent icindeki HID_ID ile bulunur.
-Ayni cihazin birden fazla hidraw dugumu olabilir; uretici koleksiyonu
-(usage page 0xFFA0) rapor tanimlayicisindan secilir.
+Device: found via HID_ID in /sys/class/hidraw/hidrawN/device/uevent.
+The same device can have several hidraw nodes; the vendor collection
+(usage page 0xFFA0) is selected from the report descriptor.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ VID = 0x5548
 PIDS = {0x1021: "Mirabox N4 Pro E", 0x1008: "Mirabox N4 Pro", 0x1023: "VSDInside N4 Pro"}
 
 INPUT_REPORT_SIZE = 512
-OUTPUT_REPORT_SIZE = 1024  # + 1 bayt rapor kimligi (0)
+OUTPUT_REPORT_SIZE = 1024  # + 1 byte report ID (0)
 VENDOR_USAGE_PAGE = b"\x06\xa0\xff"  # Usage Page (0xFFA0)
 
 
@@ -48,7 +48,7 @@ def _read(path: str, default: str = "") -> str:
 
 
 def enumerate_devices() -> list[HidDeviceInfo]:
-    """Tanınan N4 Pro ailesi cihazlarini (uretici koleksiyonunu) listeler."""
+    """Lists recognized N4 Pro family devices (vendor collection)."""
     found = []
     for sysdir in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
         uevent = _read(f"{sysdir}/device/uevent")
@@ -77,7 +77,7 @@ def enumerate_devices() -> list[HidDeviceInfo]:
 
 
 class HidRaw:
-    """Tek bir hidraw dugumune ham okuma/yazma."""
+    """Raw read/write on a single hidraw node."""
 
     def __init__(self, info: HidDeviceInfo):
         self.info = info
@@ -91,21 +91,21 @@ class HidRaw:
                 self.fd = None
 
     def write(self, report: bytes) -> None:
-        """1025 baytlik cikis raporu yazar (ilk bayt rapor kimligi 0)."""
+        """Writes a 1025-byte output report (first byte is report ID 0)."""
         if len(report) != OUTPUT_REPORT_SIZE + 1:
-            raise ValueError(f"rapor boyutu {len(report)} != {OUTPUT_REPORT_SIZE + 1}")
+            raise ValueError(f"report size {len(report)} != {OUTPUT_REPORT_SIZE + 1}")
         view = memoryview(report)
         while True:
             try:
                 n = os.write(self.fd, view)
                 if n != len(report):
-                    raise OSError(f"kisa yazma: {n}/{len(report)}")
+                    raise OSError(f"short write: {n}/{len(report)}")
                 return
             except BlockingIOError:
                 select.select([], [self.fd], [], 1.0)
 
     def read(self, timeout: float | None = None) -> bytes | None:
-        """Bir giris raporu dondurur; zaman asiminda None."""
+        """Returns one input report; None on timeout."""
         r, _, _ = select.select([self.fd], [], [], timeout)
         if not r:
             return None

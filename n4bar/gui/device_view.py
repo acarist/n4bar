@@ -1,7 +1,7 @@
-"""Cihaz gorunumu: tus sayfasi secici + 2x5 tus izgarasi, serit sayfasi + 800x148 onizleme, 4 dugme.
+"""Device view: key page selector + 2x5 key grid, strip page + 800x148 preview, 4 knobs.
 
-Secim: ("key", sayfa, 1..10) | ("strip", sayfa, karo_idx) | ("knob", 1..4) | None
-Surukleme verileri: "palette:<id>" (paletten), "key:<idx>" (tus tasima), "strip:<idx>" (karo sirasi).
+Selection: ("key", page, 1..10) | ("strip", page, tile_idx) | ("knob", 1..4) | None
+Drag payloads: "palette:<id>" (from palette), "key:<idx>" (key move), "strip:<idx>" (tile order).
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import math
 
 from gi.repository import Gdk, GLib, GObject, Gtk
 
+from ..i18n import _
 from .icons import icon_texture
 from .palette import DND_PALETTE
 from .preview import (Previewer, FixedPicture, pil_to_texture, strip_layout, item_width, USABLE, TILE_H, TILE_Y, W, STRIP_SIZE)
@@ -18,7 +19,7 @@ from .util import ask_text, confirm, clear_children, hex_to_rgba
 
 DND_KEY = "key:"
 DND_STRIP = "strip:"
-STRIP_SCALE = 0.8          # 800x148 -> 640x118 (pencereye sigsin diye)
+STRIP_SCALE = 0.8          # 800x148 -> 640x118 (to fit in the window)
 
 
 def _drop_target(on_drop, on_enter=None):
@@ -48,9 +49,9 @@ def _drag_source(value_fn, widget):
     return src
 
 
-# ---------------------------------------------------------------- sayfa cubugu
+# ---------------------------------------------------------------- page bar
 class PageBar(Gtk.Box):
-    """'Tuş sayfası: [▾] + − ✎ ◂ ▸' satiri. `changed` sinyali: secili sayfa indeksi degisti."""
+    """The 'Key page: [▾] + − ✎ ◂ ▸' row. `changed` signal: the selected page index changed."""
     __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, (int,))}
 
     def __init__(self, model, kind: str, title: str):
@@ -66,11 +67,11 @@ class PageBar(Gtk.Box):
         self.dropdown.set_size_request(180, -1)
         self.dropdown.connect("notify::selected", self._on_selected)
         self.append(self.dropdown)
-        for icon, tip, cb in [("list-add-symbolic", "Yeni sayfa", self._add),
-                              ("document-edit-symbolic", "Yeniden adlandır", self._rename),
-                              ("go-previous-symbolic", "Sola taşı", lambda *_: self._move(-1)),
-                              ("go-next-symbolic", "Sağa taşı", lambda *_: self._move(1)),
-                              ("user-trash-symbolic", "Sayfayı sil", self._remove)]:
+        for icon, tip, cb in [("list-add-symbolic", _("New page"), self._add),
+                              ("document-edit-symbolic", _("Rename"), self._rename),
+                              ("go-previous-symbolic", _("Move left"), lambda *_: self._move(-1)),
+                              ("go-next-symbolic", _("Move right"), lambda *_: self._move(1)),
+                              ("user-trash-symbolic", _("Delete page"), self._remove)]:
             b = Gtk.Button(icon_name=icon, tooltip_text=tip)
             b.add_css_class("flat")
             b.connect("clicked", cb)
@@ -82,7 +83,7 @@ class PageBar(Gtk.Box):
 
     def rebuild(self, select: int | None = None):
         self._updating = True
-        names = [p.get("name", f"Sayfa {i + 1}") for i, p in enumerate(self._pages())]
+        names = [p.get("name", _("Page {n}").format(n=i + 1)) for i, p in enumerate(self._pages())]
         self.store.splice(0, self.store.get_n_items(), names)
         if select is not None:
             self.current = select
@@ -103,7 +104,7 @@ class PageBar(Gtk.Box):
             idx = self.model.add_page(self.kind, name)
             self.rebuild(idx)
             self.emit("changed", idx)
-        ask_text(self, "Yeni sayfa", "Sayfa adı:", "Yeni sayfa", ok, "Ekle")
+        ask_text(self, _("New page"), _("Page name:"), _("New page"), ok, _("Add"))
 
     def _rename(self, *_):
         p = self._pages()[self.current]
@@ -111,7 +112,7 @@ class PageBar(Gtk.Box):
         def ok(name):
             self.model.rename_page(self.kind, self.current, name)
             self.rebuild()
-        ask_text(self, "Sayfayı yeniden adlandır", "", p.get("name", ""), ok)
+        ask_text(self, _("Rename page"), "", p.get("name", ""), ok)
 
     def _move(self, delta):
         j = self.model.move_page(self.kind, self.current, delta)
@@ -127,16 +128,16 @@ class PageBar(Gtk.Box):
             self.model.remove_page(self.kind, self.current)
             self.rebuild()
             self.emit("changed", self.current)
-        confirm(self, "Sayfa silinsin mi?", f"“{p.get('name', '')}” sayfası ve içindekiler silinecek.", "Sil", ok, destructive=True)
+        confirm(self, _("Delete this page?"), _("Page “{name}” and everything on it will be deleted.").format(name=p.get("name", "")), _("Delete"), ok, destructive=True)
 
 
-# ---------------------------------------------------------------- tus karosu
+# ---------------------------------------------------------------- key tile
 class KeyTile(Gtk.Button):
     def __init__(self, index: int, view: "DeviceView"):
         super().__init__()
         self.index, self.view = index, view
         self.add_css_class("key-tile")
-        self.set_tooltip_text(f"Tuş {index}")
+        self.set_tooltip_text(_("Key {n}").format(n=index))
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.pic = FixedPicture(112, 112)
         self.pic.add_css_class("key-pic")
@@ -153,7 +154,7 @@ class KeyTile(Gtk.Button):
         return self.view.drop_on_key(self.index, value)
 
 
-# ---------------------------------------------------------------- serit karosu (overlay dugmesi)
+# ---------------------------------------------------------------- strip tile (overlay button)
 class StripTile(Gtk.Button):
     def __init__(self, idx: int, item: dict, view: "DeviceView", width: int):
         super().__init__()
@@ -173,7 +174,7 @@ class StripTile(Gtk.Button):
         return self.view.drop_on_strip(pos, value)
 
 
-# ---------------------------------------------------------------- dugme
+# ---------------------------------------------------------------- knob
 class KnobTile(Gtk.Button):
     def __init__(self, index: int, view: "DeviceView"):
         super().__init__()
@@ -184,7 +185,7 @@ class KnobTile(Gtk.Button):
         self.area = Gtk.DrawingArea(content_width=64, content_height=64, halign=Gtk.Align.CENTER)
         self.area.set_draw_func(self._draw)
         box.append(self.area)
-        t = Gtk.Label(label=f"Düğme {index}")
+        t = Gtk.Label(label=_("Knob {n}").format(n=index))
         t.add_css_class("heading")
         box.append(t)
         self.summary = Gtk.Label(label="", justify=Gtk.Justification.CENTER, wrap=True, max_width_chars=22)
@@ -208,14 +209,14 @@ class KnobTile(Gtk.Button):
         self.color = color
         self.area.queue_draw()
         if not knob:
-            self.summary.set_text("Atanmamış")
+            self.summary.set_text(_("Not assigned"))
             return
         parts = [f"◂ {summarize(knob.get('rotate_left'))}", f"▸ {summarize(knob.get('rotate_right'))}",
                  f"● {summarize(knob.get('press'))}"]
         self.summary.set_text("\n".join(parts))
 
 
-# ---------------------------------------------------------------- cihaz gorunumu
+# ---------------------------------------------------------------- device view
 class DeviceView(Gtk.Box):
     __gsignals__ = {
         "selection-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
@@ -233,8 +234,8 @@ class DeviceView(Gtk.Box):
         self._refresh_pending = False
         self._strip_tiles: list[StripTile] = []
 
-        # --- tuslar
-        self.key_bar = PageBar(model, "keys", "Tuş sayfası")
+        # --- keys
+        self.key_bar = PageBar(model, "keys", _("Key page"))
         self.key_bar.connect("changed", self._on_keypage)
         self.append(self.key_bar)
         grid_wrap = Gtk.Box(halign=Gtk.Align.CENTER)
@@ -248,12 +249,12 @@ class DeviceView(Gtk.Box):
         grid_wrap.append(self.grid)
         self.append(grid_wrap)
 
-        # --- serit
-        self.strip_bar = PageBar(model, "strip", "Şerit sayfası")
+        # --- strip
+        self.strip_bar = PageBar(model, "strip", _("Strip page"))
         self.strip_bar.connect("changed", self._on_page)
         strip_head = Gtk.Box(spacing=8)
         strip_head.append(self.strip_bar)
-        add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text="Şeride karo ekle")
+        add = Gtk.MenuButton(icon_name="list-add-symbolic", tooltip_text=_("Add a tile to the strip"))
         add.add_css_class("flat")
         add.set_popover(self._build_add_popover())
         strip_head.append(add)
@@ -285,7 +286,7 @@ class DeviceView(Gtk.Box):
         self.overflow.set_size_request(-1, 0)
         self.append(self.overflow)
 
-        # --- dugmeler
+        # --- knobs
         knob_row = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
         self.knob_tiles: dict[int, KnobTile] = {}
         for i in range(1, 5):
@@ -299,7 +300,7 @@ class DeviceView(Gtk.Box):
         GLib.timeout_add_seconds(2, self._tick)
         self.schedule_refresh()
 
-    # ---------- sayfa degisimi
+    # ---------- page change
     def _on_keypage(self, bar, idx):
         self.keypage = idx
         self.select(None)
@@ -319,7 +320,7 @@ class DeviceView(Gtk.Box):
     def _build_add_popover(self):
         pop = Gtk.Popover()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        for cat, ids in (("Bileşenler", list(WIDGETS)), ("Eylemler", STRIP_ACTION_TYPES)):
+        for cat, ids in ((_("Widgets"), list(WIDGETS)), (_("Actions"), STRIP_ACTION_TYPES)):
             h = Gtk.Label(label=cat, xalign=0, margin_top=4, margin_bottom=2)
             h.add_css_class("heading")
             box.append(h)
@@ -336,7 +337,7 @@ class DeviceView(Gtk.Box):
         pop.set_child(sw)
         return pop
 
-    # ---------- secim
+    # ---------- selection
     def select(self, sel):
         self.selection = sel
         for idx, t in self.key_tiles.items():
@@ -356,15 +357,15 @@ class DeviceView(Gtk.Box):
         self.emit("selection-changed")
 
     def reselect(self):
-        """Model degistikten sonra secimi (ayni koordinatlarla) tazeler."""
+        """Refreshes the selection (same coordinates) after the model changes."""
         self.select(self.selection)
 
-    # ---------- surukle-birak hedefleri
+    # ---------- drag-and-drop targets
     def drop_on_key(self, index: int, value: str) -> bool:
         if value.startswith(DND_PALETTE):
             pid = value[len(DND_PALETTE):]
             if pid not in ACTIONS:
-                self.emit("message", "Şerit bileşenleri tuşa atanamaz; şeride bırakın.")
+                self.emit("message", _("Strip widgets cannot be assigned to a key; drop them on the strip."))
                 return False
             self.model.set_key(self.keypage, index, {"action": new_action(pid)})
             self.select(("key", self.keypage, index))
@@ -376,14 +377,14 @@ class DeviceView(Gtk.Box):
                 self.select(("key", self.keypage, index))
             return True
         if value.startswith(DND_STRIP):
-            self.emit("message", "Şerit karosu tuşa taşınamaz.")
+            self.emit("message", _("A strip tile cannot be moved onto a key."))
         return False
 
     def drop_on_strip(self, pos: int | None, value: str) -> bool:
         if value.startswith(DND_PALETTE):
             pid = value[len(DND_PALETTE):]
             if pid == "volume":
-                self.emit("message", "Şeritte “Ses ±” eylemi yok; “Ses göstergesi” ekleyin (dokununca sessize alır).")
+                self.emit("message", _("There is no “Volume ±” action on the strip; add a “Volume meter” instead (tap mutes)."))
                 return False
             if palette_entry(pid) is None:
                 return False
@@ -405,7 +406,7 @@ class DeviceView(Gtk.Box):
                 return False
             a = k["action"]
             if a.get("type") == "volume":
-                self.emit("message", "“Ses ±” eylemi şeride konamaz.")
+                self.emit("message", _("The “Volume ±” action cannot be placed on the strip."))
                 return False
             item = {"type": a.get("type", "none"), **{x: y for x, y in a.items() if x != "type"}}
             if k.get("label"):
@@ -418,7 +419,7 @@ class DeviceView(Gtk.Box):
             return True
         return False
 
-    # ---------- cizim
+    # ---------- drawing
     def schedule_refresh(self):
         if not self._refresh_pending:
             self._refresh_pending = True
@@ -438,9 +439,9 @@ class DeviceView(Gtk.Box):
             for idx, img in imgs.items():
                 self.key_tiles[idx].pic.set_texture(pil_to_texture(img))
                 k = self.model.key(self.keypage, idx)
-                self.key_tiles[idx].set_tooltip_text(f"Tuş {idx}: {summarize((k or {}).get('action'))}")
+                self.key_tiles[idx].set_tooltip_text(_("Key {n}: {action}").format(n=idx, action=summarize((k or {}).get("action"))))
         except Exception as e:  # noqa: BLE001
-            self.emit("message", f"Tuş önizlemesi çizilemedi: {e}")
+            self.emit("message", _("Could not render key preview: {err}").format(err=e))
         self._refresh_strip_picture()
         self._rebuild_strip_tiles()
         cols = self.model.led_colors
@@ -456,7 +457,7 @@ class DeviceView(Gtk.Box):
                 img = img.resize(self.strip_size, Image.LANCZOS)
             self.strip_pic.set_texture(pil_to_texture(img))
         except Exception as e:  # noqa: BLE001
-            self.emit("message", f"Şerit önizlemesi çizilemedi: {e}")
+            self.emit("message", _("Could not render strip preview: {err}").format(err=e))
 
     def _rebuild_strip_tiles(self):
         clear_children(self.strip_fixed)
@@ -468,7 +469,7 @@ class DeviceView(Gtk.Box):
         for idx, (it, lo) in enumerate(zip(items, layout)):
             if lo is None:
                 skipped += 1
-                chip = Gtk.Button(label=f"⚠ {type_label(it.get('type', ''))} ({item_width(it)} px) sığmadı")
+                chip = Gtk.Button(label=_("⚠ {type} ({width} px) does not fit").format(type=type_label(it.get("type", "")), width=item_width(it)))
                 chip.add_css_class("overflow-chip"); chip.add_css_class("error")
                 chip.connect("clicked", lambda _b, i=idx: self.select(("strip", self.page, i)))
                 chip.idx = idx
@@ -479,7 +480,7 @@ class DeviceView(Gtk.Box):
             self.strip_fixed.put(tile, round(x0 * STRIP_SCALE), round(TILE_Y * STRIP_SCALE))
             self._strip_tiles.append(tile)
         if skipped:
-            lbl = Gtk.Label(label="Sığmayan karolar cihazda gösterilmez; genişlikleri azaltın ya da başka sayfaya taşıyın.",
+            lbl = Gtk.Label(label=_("Tiles that do not fit are not shown on the device; reduce widths or move them to another page."),
                             wrap=True, max_width_chars=70, justify=Gtk.Justification.CENTER)
             lbl.add_css_class("caption"); lbl.add_css_class("dim-label")
             self.overflow.append(lbl)

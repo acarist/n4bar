@@ -1,4 +1,4 @@
-"""TOML yazici yuvarlak yolculuk testleri: dumps -> tomllib -> ayni sozluk; config.load ile okunabilir."""
+"""TOML writer round-trip tests: dumps -> tomllib -> same dict; readable by config.load."""
 from __future__ import annotations
 
 import datetime
@@ -29,7 +29,7 @@ class RoundTrip(unittest.TestCase):
         with open(EXAMPLE, "rb") as f:
             raw = tomllib.load(f)
         text = self._rt(raw)
-        # yazilan dosya config.load ile okunup ayni Config'i vermeli
+        # the written file must be readable by config.load and give the same Config
         with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as t:
             t.write(text)
         try:
@@ -70,8 +70,8 @@ class RoundTrip(unittest.TestCase):
         self._rt({"general": {}, "x": {"y": {}}})
 
     def test_header_comment(self):
-        text = dumps({"a": 1}, header="satir 1\n\nsatir 3")
-        self.assertTrue(text.startswith("# satir 1\n#\n# satir 3\n"))
+        text = dumps({"a": 1}, header="line 1\n\nline 3")
+        self.assertTrue(text.startswith("# line 1\n#\n# line 3\n"))
         self.assertEqual(tomllib.loads(text), {"a": 1})
 
     def test_from_dict_matches_load(self):

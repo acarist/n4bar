@@ -1,5 +1,5 @@
 [Unit]
-Description=n4bar - Mirabox N4 Pro dokunmatik serit ve tus araci
+Description=n4bar - Mirabox N4 Pro touch strip and key tool
 After=graphical-session.target
 PartOf=graphical-session.target
 

@@ -1,11 +1,12 @@
-"""Sol taraftaki eylem paleti: kategorili liste, surukle-birak kaynagi, cift tikla ata."""
+"""Action palette on the left: categorized list, drag-and-drop source, double-click to assign."""
 from __future__ import annotations
 
 from gi.repository import Adw, Gdk, GObject, Gtk
 
+from ..i18n import _
 from .spec import PALETTE
 
-DND_PALETTE = "palette:"   # surukleme verisi: "palette:<id>"
+DND_PALETTE = "palette:"   # drag payload: "palette:<id>"
 
 
 class PaletteRow(Gtk.ListBoxRow):
@@ -29,7 +30,7 @@ class PaletteRow(Gtk.ListBoxRow):
         grip.add_css_class("dim-label")
         box.append(grip)
         self.set_child(box)
-        self.set_tooltip_text("Tuşa ya da şeride sürükleyin; çift tıklayınca seçili hedefe atanır")
+        self.set_tooltip_text(_("Drag onto a key or the strip; double-click to assign to the selected target"))
 
         src = Gtk.DragSource(actions=Gdk.DragAction.COPY)
         src.connect("prepare", self._prepare)
@@ -45,15 +46,15 @@ class PaletteRow(Gtk.ListBoxRow):
 
 
 class ActionPalette(Gtk.Box):
-    """`assign` sinyali: kullanici bir girdiyi cift tikladi (tikla-ata yedegi)."""
+    """`assign` signal: the user double-clicked an entry (click-to-assign fallback)."""
     __gsignals__ = {"assign": (GObject.SignalFlags.RUN_FIRST, None, (str,))}
 
     def __init__(self):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
-        self.search = Gtk.SearchEntry(placeholder_text="Eylem ara…", margin_start=8, margin_end=8, margin_top=8, margin_bottom=4)
+        self.search = Gtk.SearchEntry(placeholder_text=_("Search actions…"), margin_start=8, margin_end=8, margin_top=8, margin_bottom=4)
         self.search.connect("search-changed", lambda *_: self.listbox.invalidate_filter())
         self.append(self.search)
-        hint = Gtk.Label(label="Sürükleyip tuşa ya da şeride bırakın", xalign=0, margin_start=12, margin_bottom=4)
+        hint = Gtk.Label(label=_("Drag onto a key or the strip"), xalign=0, margin_start=12, margin_bottom=4)
         hint.add_css_class("caption"); hint.add_css_class("dim-label")
         self.append(hint)
         sw = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)

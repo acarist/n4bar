@@ -1,4 +1,4 @@
-"""Cizim yardimcilari (Pillow)."""
+"""Drawing helpers (Pillow)."""
 from __future__ import annotations
 
 import os
@@ -47,7 +47,7 @@ def draw_centered(draw, box, txt, f, fill, dy=0):
 
 
 def test_pattern(size) -> Image.Image:
-    """Numarali 4 bolge + yon oku: ekranda yonu dogrulamak icin."""
+    """4 numbered regions + direction arrow: to verify orientation on the screen."""
     W, H = size
     img = Image.new("RGB", size, (12, 16, 22))
     d = ImageDraw.Draw(img)
@@ -58,14 +58,14 @@ def test_pattern(size) -> Image.Image:
         draw_centered(d, (x0, 18, x0 + 176, 130), str(i + 1), font(64), (255, 255, 255))
     d.text((8, 2), "SOL", font=font(14), fill=(200, 200, 200))
     d.text((W - 36, 2), "SAG", font=font(14), fill=(200, 200, 200))
-    d.polygon([(W // 2 - 30, 8), (W // 2 + 30, 8), (W // 2, 2)], fill=(255, 255, 255))  # UST isareti
+    d.polygon([(W // 2 - 30, 8), (W // 2 + 30, 8), (W // 2, 2)], fill=(255, 255, 255))  # TOP marker
     d.text((W // 2 + 36, 0), "UST", font=font(12), fill=(200, 200, 200))
     return img
 
 
 @lru_cache(maxsize=256)
 def load_icon(path_or_name: str, size: int, color=(240, 242, 246)) -> Image.Image | None:
-    """PNG/JPG/SVG dosyasi veya simge temasi adi -> RGBA goruntu. Sembolik simgeler `color` ile boyanir."""
+    """PNG/JPG/SVG file or icon theme name -> RGBA image. Symbolic icons are tinted with `color`."""
     path = resolve_icon(path_or_name)
     if not path:
         return None
@@ -102,7 +102,7 @@ _icon_index: dict[str, str] | None = None
 
 
 def _build_index() -> dict[str, str]:
-    """Tum simge dizinlerini bir kez tarar: ad -> yol (buyuk/renkli olan tercih edilir)."""
+    """Scans all icon directories once: name -> path (larger/colored ones preferred)."""
     rank_size = {s: i for i, s in enumerate(ICON_SIZES)}
     best: dict[str, tuple[int, int, str]] = {}
     for d in ICON_DIRS:
@@ -161,23 +161,23 @@ def is_symbolic(path: str) -> bool:
 
 
 def is_monochrome(img: Image.Image) -> bool:
-    """Opak pikselleri tek renge yakin olan (Breeze gibi) simgeleri yakalar."""
+    """Detects icons (like Breeze) whose opaque pixels are close to a single color."""
     small = img.resize((24, 24))
     px = [p for p in small.getdata() if p[3] > 100]
     if not px:
         return False
     gray = [p for p in px if max(p[:3]) - min(p[:3]) < 40]
     if len(gray) < 0.6 * len(px):
-        return False  # renkli simge
+        return False  # colored icon
     vals = [max(p[:3]) for p in gray]
-    # Gri pikseller tek tonda ve koyuysa (Breeze 'sessiz' gibi) koyu zeminde gorunmez: boya.
-    # Iki tonlu (koyu kare + acik ok gibi) simgeler oldugu gibi kalir.
+    # Gray pixels of a single dark tone (like Breeze 'muted') are invisible on a dark background: tint.
+    # Two-tone icons (like dark square + light arrow) are left as they are.
     return max(vals) - min(vals) < 70 and max(vals) < 120
 
 
 def tint(img: Image.Image, color) -> Image.Image:
-    """Dusuk doygunluklu (gri/siyah) pikselleri verilen renge boyar; renkli vurgular
-    (orn. Breeze'in kirmizi 'sessiz' cizgisi) korunur, alfa degismez."""
+    """Tints low-saturation (gray/black) pixels with the given color; colored accents
+    (e.g. Breeze's red 'muted' line) are preserved, alpha is unchanged."""
     px = img.load()
     w, h = img.size
     r, g, b = color

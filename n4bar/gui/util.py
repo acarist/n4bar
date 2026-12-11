@@ -1,10 +1,12 @@
-"""Kucuk yardimcilar: metin sorma diyalogu, arka planda komut calistirma, CSS."""
+"""Small helpers: text prompt dialog, running commands in the background, CSS."""
 from __future__ import annotations
 
 import subprocess
 import threading
 
 from gi.repository import Adw, Gdk, GLib, Gtk
+
+from ..i18n import _
 
 CSS = """
 .key-tile { padding: 0; min-width: 0; min-height: 0; border-radius: 12px; border: 3px solid transparent; background: none; box-shadow: none; }
@@ -47,14 +49,14 @@ def install_css() -> None:
                                               Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
-def ask_text(parent: Gtk.Widget, heading: str, body: str, initial: str, callback, ok_label: str = "Tamam") -> None:
-    """Tek satirlik metin sorar; callback(metin) yalnizca onaylaninca cagrilir."""
+def ask_text(parent: Gtk.Widget, heading: str, body: str, initial: str, callback, ok_label: str | None = None) -> None:
+    """Prompts for a single line of text; callback(text) is called only when confirmed."""
     dlg = Adw.AlertDialog(heading=heading, body=body)
     entry = Gtk.Entry(text=initial, activates_default=True)
     entry.select_region(0, -1)
     dlg.set_extra_child(entry)
-    dlg.add_response("cancel", "Vazgeç")
-    dlg.add_response("ok", ok_label)
+    dlg.add_response("cancel", _("Cancel"))
+    dlg.add_response("ok", ok_label or _("OK"))
     dlg.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
     dlg.set_default_response("ok")
     dlg.set_close_response("cancel")
@@ -71,7 +73,7 @@ def ask_text(parent: Gtk.Widget, heading: str, body: str, initial: str, callback
 
 def confirm(parent: Gtk.Widget, heading: str, body: str, ok_label: str, callback, destructive: bool = False) -> None:
     dlg = Adw.AlertDialog(heading=heading, body=body)
-    dlg.add_response("cancel", "Vazgeç")
+    dlg.add_response("cancel", _("Cancel"))
     dlg.add_response("ok", ok_label)
     dlg.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE if destructive else Adw.ResponseAppearance.SUGGESTED)
     dlg.set_default_response("cancel")
@@ -81,7 +83,7 @@ def confirm(parent: Gtk.Widget, heading: str, body: str, ok_label: str, callback
 
 
 def run_async(cmd: list[str], callback, timeout: float = 20.0) -> None:
-    """Komutu arka planda calistirir; callback(returncode, stdout, stderr) ana dongude cagrilir."""
+    """Runs the command in the background; callback(returncode, stdout, stderr) is called in the main loop."""
     def work():
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)

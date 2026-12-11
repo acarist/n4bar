@@ -1,4 +1,4 @@
-"""Sistem bilgisi saglayicilari: ses, CPU, RAM, komut ciktisi."""
+"""System info providers: audio, CPU, RAM, command output."""
 from __future__ import annotations
 
 import re
@@ -8,7 +8,7 @@ import time
 
 try:
     import psutil
-except ImportError:  # psutil yoksa /proc ile idare et
+except ImportError:  # fall back to /proc if psutil is missing
     psutil = None
 
 
@@ -20,7 +20,7 @@ def _run(cmd: list[str], timeout: float = 2.0) -> str:
 
 
 class Volume:
-    """PipeWire (wpctl) veya PulseAudio (pactl) uzerinden varsayilan cikis."""
+    """Default output via PipeWire (wpctl) or PulseAudio (pactl)."""
 
     def __init__(self):
         self.tool = "wpctl" if shutil.which("wpctl") else ("pactl" if shutil.which("pactl") else None)
@@ -108,7 +108,7 @@ class Stats:
 
 
 class CommandText:
-    """Bir kabuk komutunun ciktisini belirli araliklarla yenileyen metin."""
+    """Text that refreshes a shell command's output at fixed intervals."""
 
     def __init__(self, command: str, interval: float = 5.0):
         self.command = command
@@ -129,7 +129,7 @@ class CommandText:
 
 
 class Gpu:
-    """AMD (sysfs amdgpu) veya NVIDIA (nvidia-smi). card="auto" en buyuk VRAM'li karti secer."""
+    """AMD (sysfs amdgpu) or NVIDIA (nvidia-smi). card="auto" picks the card with the most VRAM."""
 
     def __init__(self, card: str = "auto"):
         self.percent = 0.0
@@ -181,7 +181,7 @@ class Gpu:
 
 
 class Mic:
-    """Tum mikrofon kaynaklarini (monitor haric) birlikte sessize alir/acar."""
+    """Mutes/unmutes all microphone sources (except monitors) together."""
 
     def __init__(self):
         self.muted = False
@@ -208,8 +208,8 @@ class Mic:
 
 
 class Camera:
-    """uvcvideo modulunu yukleyip kaldirarak kamerayi acar/kapatir.
-    sudo sifresiz kural gerekir: packaging/n4bar-sudoers"""
+    """Turns the camera on/off by loading/unloading the uvcvideo module.
+    Needs a passwordless sudo rule: packaging/n4bar-sudoers"""
 
     def __init__(self):
         self.enabled = True
@@ -239,7 +239,7 @@ class Camera:
 
 
 class Dnd:
-    """GNOME bildirim afislerini kapatir (rahatsiz etmeyin)."""
+    """Turns off GNOME notification banners (do not disturb)."""
 
     def __init__(self):
         self.enabled = False

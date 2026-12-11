@@ -1,2 +1,2 @@
-"""n4bar: Mirabox Stream Dock N4 Pro (E) icin bagimsiz Linux surucusu ve dokunmatik serit araci."""
-__version__ = "0.1.0"
+"""n4bar: standalone Linux driver and touch strip tool for the Mirabox Stream Dock N4 Pro (E)."""
+__version__ = "0.2.0"

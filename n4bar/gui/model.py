@@ -1,7 +1,7 @@
-"""Arayuzun duzenledigi ham config sozlugu (tomllib ciktisi) ve degisiklik bildirimi.
+"""Raw config dict edited by the GUI (tomllib output) and change notification.
 
-Config dosyasi oldugu gibi (tum alanlariyla) bir sozlukte tutulur; arayuz bu sozlugu yerinde
-degistirir ve `touch()` ile dinleyicilere haber verir. Kaydederken tomlwrite.dumps ile yazilir.
+The config file is kept as-is (with all its fields) in a dict; the GUI modifies this dict in place
+and notifies listeners via `touch()`. On save it is written with tomlwrite.dumps.
 """
 from __future__ import annotations
 
@@ -12,11 +12,12 @@ import tomllib
 from gi.repository import GObject
 
 from .. import config as cfgmod
+from ..i18n import _
 from ..tomlwrite import dumps
 
-HEADER = ("n4bar yapilandirmasi  ->  ~/.config/n4bar/config.toml\n"
-          "Bu dosya 'n4bar gui' ile yazildi; elle de duzenlenebilir.\n"
-          "Degisiklikten sonra: systemctl --user restart n4bar")
+HEADER = ("n4bar configuration  ->  ~/.config/n4bar/config.toml\n"
+          "Written by 'n4bar gui'; it can also be edited by hand.\n"
+          "After editing: systemctl --user restart n4bar")
 
 DEFAULT_LEDS = ["#ff6a00", "#1e90ff", "#2ecc71", "#ffffff"]
 
@@ -28,9 +29,9 @@ def example_path() -> str:
 
 class ConfigModel(GObject.Object):
     __gsignals__ = {
-        "changed": (GObject.SignalFlags.RUN_FIRST, None, ()),        # veri degisti (yeniden ciz)
+        "changed": (GObject.SignalFlags.RUN_FIRST, None, ()),        # data changed (redraw)
         "dirty-changed": (GObject.SignalFlags.RUN_FIRST, None, (bool,)),
-        "reloaded": (GObject.SignalFlags.RUN_FIRST, None, ()),       # tum veri degisti (arayuzu yeniden kur)
+        "reloaded": (GObject.SignalFlags.RUN_FIRST, None, ()),       # all data changed (rebuild the UI)
     }
 
     def __init__(self, path: str | None = None):
@@ -40,7 +41,7 @@ class ConfigModel(GObject.Object):
         self.dirty = False
         self.load_file(self.path)
 
-    # ---------- yukleme / kaydetme ---------------------------------------
+    # ---------- load / save ---------------------------------------
     def load_file(self, path: str | None = None) -> None:
         path = path or self.path
         raw: dict = {}
@@ -61,12 +62,12 @@ class ConfigModel(GObject.Object):
         d.setdefault("general", {})
         d.setdefault("strip", {}).setdefault("pages", [])
         if "keypages" not in d:
-            d["keypages"] = [{"name": "Tuslar", "keys": d.pop("keys", [])}]
+            d["keypages"] = [{"name": _("Keys"), "keys": d.pop("keys", [])}]
         d.setdefault("knobs", [])
         if not d["strip"]["pages"]:
-            d["strip"]["pages"].append({"name": "Ana", "items": []})
+            d["strip"]["pages"].append({"name": _("Main"), "items": []})
         if not d["keypages"]:
-            d["keypages"].append({"name": "Tuslar", "keys": []})
+            d["keypages"].append({"name": _("Keys"), "keys": []})
         for p in d["strip"]["pages"]:
             p.setdefault("items", [])
         for p in d["keypages"]:
@@ -95,7 +96,7 @@ class ConfigModel(GObject.Object):
     def build_config(self) -> cfgmod.Config:
         return cfgmod.from_dict(copy.deepcopy(self.data), self.path)
 
-    # ---------- degisiklik -------------------------------------------------
+    # ---------- change -------------------------------------------------
     def touch(self) -> None:
         self._set_dirty(True)
         self.emit("changed")
@@ -105,7 +106,7 @@ class ConfigModel(GObject.Object):
             self.dirty = v
             self.emit("dirty-changed", v)
 
-    # ---------- erisim -----------------------------------------------------
+    # ---------- access -----------------------------------------------------
     @property
     def general(self) -> dict:
         return self.data.setdefault("general", {})
@@ -170,7 +171,7 @@ class ConfigModel(GObject.Object):
         keys.sort(key=lambda x: int(x.get("index", 0)))
         self.touch()
 
-    # ---------- sayfa listeleri -------------------------------------------
+    # ---------- page lists -------------------------------------------
     def add_page(self, kind: str, name: str) -> int:
         lst = self.pages if kind == "strip" else self.keypages
         lst.append({"name": name, "items": []} if kind == "strip" else {"name": name, "keys": []})
@@ -198,7 +199,7 @@ class ConfigModel(GObject.Object):
         self.touch()
         return j
 
-    # ---------- serit karolari --------------------------------------------
+    # ---------- strip tiles --------------------------------------------
     def strip_items(self, page: int) -> list[dict]:
         return self.pages[page]["items"]
 

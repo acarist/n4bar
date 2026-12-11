@@ -1,4 +1,4 @@
-"""Ana dongu: cihaz olaylari, serit cizimi, tus gorselleri, eylemler."""
+"""Main loop: device events, strip drawing, key images, actions."""
 from __future__ import annotations
 
 import logging
@@ -12,6 +12,7 @@ from datetime import datetime
 from PIL import Image, ImageDraw
 
 from . import config as cfgmod
+from .i18n import _
 from .actions import Actions, find_desktop
 from .protocol import N4Pro, STRIP_SIZE, KEY_IMAGE_SIZE, KEY_IMAGE_SLOT, encode_jpeg
 from .render import draw_centered, font, load_icon, text_size
@@ -25,13 +26,13 @@ DEFAULT_WIDTHS = {"clock": 230, "date": 200, "cpu": 150, "gpu": 150, "ram": 150,
                   "app": 150, "command": 150, "url": 150, "hotkey": 150, "media": 150,
                   "page": 110, "mute": 130, "spacer": 40}
 WIDGETS = {"clock", "date", "cpu", "gpu", "ram", "volume", "text", "spacer"}
-# Durumlu eylemler: (acik ikon, kapali ikon, acik etiket, kapali etiket). "kapali" = sessiz/devre disi.
+# Stateful actions: (on icon, off icon, on label, off label). "off" = muted/disabled.
 STATEFUL = {
-    "mute":   ("audio-volume-high", "audio-volume-muted", "Ses", "Sessiz"),
-    "mic":    ("microphone-sensitivity-high", "microphone-sensitivity-muted", "Mikrofon", "Mik. kapalı"),
-    "camera": ("camera-web", "camera-disabled", "Kamera", "Kam. kapalı"),
-    "dnd":    ("preferences-system-notifications", "notifications-disabled", "Bildirimler", "Rahatsız etme"),
-    "sleep":  ("video-display", "video-display", "Ekran", "Ekran kapalı"),
+    "mute":   ("audio-volume-high", "audio-volume-muted", _("Volume"), _("Muted")),
+    "mic":    ("microphone-sensitivity-high", "microphone-sensitivity-muted", _("Microphone"), _("Mic off")),
+    "camera": ("camera-web", "camera-disabled", _("Camera"), _("Cam off")),
+    "dnd":    ("preferences-system-notifications", "notifications-disabled", _("Notifications"), _("Do not disturb")),
+    "sleep":  ("video-display", "video-display", _("Screen"), _("Screen off")),
 }
 TAP_WIDGET_DEFAULT = {"volume": {"type": "mute"}}
 ICON_FALLBACK = {"command": "utilities-terminal", "url": "web-browser", "hotkey": "input-keyboard",
@@ -83,13 +84,13 @@ class App:
         self.swiped = False
         self._icon_cache = {}
 
-    # ---------- yerlesim -------------------------------------------------
+    # ---------- layout -------------------------------------------------
     def _layout(self, page):
         out, x = [], MARGIN
         for it in page.items:
             w = it.width or DEFAULT_WIDTHS.get(it.type, 150)
             if x + w > W - MARGIN + 1:
-                log.warning("sayfa %r: %r sigmadi (x=%d, w=%d), atlandi", page.name, it.label or it.type, x, w)
+                log.warning("page %r: %r does not fit (x=%d, w=%d), skipped", page.name, it.label or it.type, x, w)
                 continue
             out.append(LayoutItem(it, x, x + w))
             x += w + GAP
@@ -115,7 +116,7 @@ class App:
         self.flash_until = time.time() + self.cfg.general["page_flash_ms"] / 1000.0
         self.dirty = True
 
-    # ---------- cizim ---------------------------------------------------
+    # ---------- drawing ---------------------------------------------------
     def _icon(self, item, size):
         name = item.icon
         if not name and item.type == "app":
@@ -174,7 +175,7 @@ class App:
                     self.gpu.refresh()
                     pct = self.gpu.percent
                     txt = f"{pct:.0f}%"
-                    sub = f"{self.gpu.temp:.0f}°C  {self.gpu.vram_used_gb:.1f} GB" if self.gpu.kind else "yok"
+                    sub = f"{self.gpu.temp:.0f}°C  {self.gpu.vram_used_gb:.1f} GB" if self.gpu.kind else _("n/a")
                 elif it.type == "cpu":
                     pct = self.stats.cpu
                     txt, sub = f"{pct:.0f}%", ""
@@ -183,7 +184,7 @@ class App:
                     txt, sub = f"{self.stats.ram_used_gb:.1f} GB", f"{pct:.0f}%"
                 d.text((li.x0 + 14, TILE_Y + 10), it.label or it.type.upper(), font=font(16), fill=th["muted"])
                 if sub:
-                    sw, _ = text_size(d, sub, font(13, False))
+                    sw, _h = text_size(d, sub, font(13, False))
                     d.text((li.x1 - 14 - sw, TILE_Y + 12), sub, font=font(13, False), fill=th["muted"])
                 draw_centered(d, (li.x0, TILE_Y + 22, li.x1, TILE_Y + 86), txt, font(36), th["text"])
                 self._bar(d, (li.x0 + 14, TILE_Y + 96, li.x1 - 14, TILE_Y + 108), pct / 100, self._level_color(pct))
@@ -192,8 +193,8 @@ class App:
                 icon = self._icon_named("audio-volume-muted" if v.muted else "audio-volume-high", 40)
                 if icon:
                     img.paste(icon, (li.x0 + 14, TILE_Y + 12), icon)
-                d.text((li.x0 + 62, TILE_Y + 10), it.label or "Ses", font=font(16), fill=th["muted"])
-                txt = "SESSİZ" if v.muted else f"{v.percent}%"
+                d.text((li.x0 + 62, TILE_Y + 10), it.label or _("Volume"), font=font(16), fill=th["muted"])
+                txt = _("MUTED") if v.muted else f"{v.percent}%"
                 d.text((li.x0 + 62, TILE_Y + 30), txt, font=font(34), fill=th["bad"] if v.muted else th["text"])
                 self._bar(d, (li.x0 + 14, TILE_Y + 96, li.x1 - 14, TILE_Y + 108), v.percent / 100, th["accent"])
             elif it.type == "text":
@@ -205,7 +206,7 @@ class App:
                 if it.label:
                     d.text((li.x0 + 14, TILE_Y + 10), it.label, font=font(16), fill=th["muted"])
                 draw_centered(d, (li.x0, TILE_Y + (18 if it.label else 0), li.x1, TILE_Y + TILE_H), txt, font(int(it.opts.get("size", 28))), th["text"])
-            else:  # eylem karosu: ikon + etiket
+            else:  # action tile: icon + label
                 icon = self._icon(it, 60)
                 label = self._label(it)
                 if icon:
@@ -213,16 +214,16 @@ class App:
                     draw_centered(d, (li.x0, TILE_Y + 80, li.x1, TILE_Y + TILE_H), label, font(17), th["text"])
                 else:
                     draw_centered(d, box, label, font(22), th["text"])
-        # sayfa noktalari
+        # page dots
         n = len(self.cfg.pages)
         if n > 1:
             for i in range(n):
                 x = W // 2 - (n - 1) * 7 + i * 14
                 d.ellipse((x - 3, H - 8, x + 3, H - 2), fill=th["accent"] if i == self.page else th["bar_bg"])
-        # sayfa adi flasi
+        # page name flash
         if self.flash_until > now and self.flash_text:
             name = self.flash_text
-            tw, _ = text_size(d, name, font(30))
+            tw, _h = text_size(d, name, font(30))
             bx0, bx1 = W // 2 - tw // 2 - 24, W // 2 + tw // 2 + 24
             d.rounded_rectangle((bx0, 34, bx1, 112), 18, fill=(0, 0, 0))
             draw_centered(d, (bx0, 34, bx1, 112), name, font(30), th["text"])
@@ -235,7 +236,7 @@ class App:
         return self._icon_cache[key]
 
     def _state_of(self, atype):
-        """Durumlu eylem icin True = acik/normal, False = kapali/sessiz, None = durumsuz."""
+        """For a stateful action: True = on/normal, False = off/muted, None = stateless."""
         if atype == "mute":
             return not self.volume.muted
         if atype == "mic":
@@ -284,7 +285,7 @@ class App:
             draw_centered(d, (0, 0, 112, 112), atype, font(18), th["text"])
         return img
 
-    # ---------- cihaz ---------------------------------------------------
+    # ---------- device ---------------------------------------------------
     def push_strip(self, force=False):
         if self.dev is None or self.sleeping:
             return
@@ -323,7 +324,7 @@ class App:
             self.push_strip(force=True)
 
     def reinit_device(self):
-        """Cihaz uykudan/askidan dondukten sonra tam yeniden baslatma."""
+        """Full restart after the device returns from sleep/suspend."""
         self.dev._initialized = False
         self._last_strip_jpeg = b""
         self.sleeping = False
@@ -352,7 +353,7 @@ class App:
             if ev is not None:
                 self.events.put(("event", ev))
 
-    # ---------- olaylar -------------------------------------------------
+    # ---------- events -------------------------------------------------
     def _item_at(self, x):
         for li in self.layouts[self.page] if self.layouts else []:
             if li.contains(x):
@@ -370,7 +371,7 @@ class App:
             action = it.on_tap or TAP_WIDGET_DEFAULT.get(it.type)
         else:
             action = {"type": it.type, **it.opts}
-        log.info("dokunma x=%d -> %s %r", x, it.type, it.label or it.opts.get("desktop") or "")
+        log.info("tap x=%d -> %s %r", x, it.type, it.label or it.opts.get("desktop") or "")
         self.actions.run(action)
 
     def _swipe(self, code_dir):
@@ -378,16 +379,16 @@ class App:
         if abs(dx) >= 30:
             direction = "right" if dx > 0 else "left"
         else:
-            # Bu firmware'de yatay kaydirma 0xB1/0xB2 olarak gelir; eslesme config'den
+            # On this firmware horizontal scrolling arrives as 0xB1/0xB2; the mapping comes from the config
             direction = "right" if code_dir in ("swipe_up", "swipe_a") else "left"
         nxt = self.cfg.general.get("swipe_next_page", "left")
-        log.info("kaydirma dx=%d yon=%s kod=%s", dx, direction, code_dir)
+        log.info("swipe dx=%d direction=%s code=%s", dx, direction, code_dir)
         self.goto_page(self.page + (1 if direction == nxt else -1))
 
     def handle(self, ev):
         self.last_input = time.time()
         if ev.kind != "touch_move":
-            log.info("olay: %s", ev)
+            log.info("event: %s", ev)
         if self.dimmed:
             self.dimmed = False
             self.set_brightness(self.brightness)
@@ -416,24 +417,24 @@ class App:
             if kn and kn.press:
                 self.actions.run(kn.press)
 
-    # ---------- dongu ---------------------------------------------------
+    # ---------- loop ---------------------------------------------------
     def run(self) -> int:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
         if _opendeck_running():
-            log.warning("OpenDeck calisiyor gorunuyor; iki program ayni anda cizerse ekran bozulur. OpenDeck'i kapatin.")
+            log.warning("OpenDeck appears to be running; two programs drawing at once garble the screen. Close OpenDeck.")
         signal.signal(signal.SIGTERM, lambda *_: self.stop.set())
         signal.signal(signal.SIGINT, lambda *_: self.stop.set())
         while not self.stop.is_set():
             self.dev = N4Pro.open_first()
             if self.dev is None:
-                log.info("cihaz bekleniyor...")
+                log.info("waiting for device...")
                 self.stop.wait(2.0)
                 continue
-            log.info("bagli: %s firmware=%s", self.dev.info, self.dev.firmware)
+            log.info("connected: %s firmware=%s", self.dev.info, self.dev.firmware)
             try:
                 self._session()
             except OSError as e:
-                log.warning("cihaz baglantisi koptu: %s", e)
+                log.warning("device connection lost: %s", e)
             finally:
                 try:
                     if not self.stop.is_set():
@@ -463,11 +464,11 @@ class App:
             except queue.Empty:
                 pass
             now = time.time()
-            # Askiya alma: BOOTTIME askida da ilerler, MONOTONIC ilerlemez. Fark acilirsa uyandik.
+            # Suspend: BOOTTIME keeps advancing during suspend, MONOTONIC does not. If they diverge, we woke up.
             boot, mono = time.clock_gettime(time.CLOCK_BOOTTIME), time.monotonic()
             if (boot - last_boot) - (mono - last_mono) > 3.0:
-                log.info("askidan donus algilandi, cihaz yeniden baslatiliyor")
-                time.sleep(1.5)  # USB'nin toparlanmasi icin
+                log.info("resume from suspend detected, re-initializing device")
+                time.sleep(1.5)  # let USB recover
                 self.reinit_device()
                 last_full = now
             last_boot, last_mono = boot, mono

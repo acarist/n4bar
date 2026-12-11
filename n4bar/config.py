@@ -1,4 +1,4 @@
-"""config.toml yukleme ve varsayilanlar."""
+"""config.toml loading and defaults."""
 from __future__ import annotations
 
 import os
@@ -6,17 +6,19 @@ import tomllib
 from dataclasses import dataclass, field
 from typing import Any
 
+from .i18n import _
+
 DEFAULT_PATH = os.path.expanduser("~/.config/n4bar/config.toml")
 
 DEFAULT_GENERAL = {
-    "brightness": 60,          # ekran 0..100
-    "led_brightness": 30,      # dugme LED 0..60
+    "brightness": 60,          # screen 0..100
+    "led_brightness": 30,      # button LED 0..60
     "vibration": False,
     "page_flash_ms": 700,
     "tick_seconds": 1.0,
-    "idle_seconds": 0,         # 0 = hic karartma
+    "idle_seconds": 0,         # 0 = never dim
     "idle_brightness": 10,
-    "swipe_next_page": "left", # parmak sola kayinca sonraki sayfa
+    "swipe_next_page": "left", # next page when finger swipes left
     "theme": "dark",
 }
 
@@ -40,7 +42,7 @@ class Item:
     label: str = ""
     icon: str = ""
     width: int = 0
-    opts: dict[str, Any] = field(default_factory=dict)   # type'a ozel alanlar
+    opts: dict[str, Any] = field(default_factory=dict)   # type-specific fields
     on_tap: dict[str, Any] | None = None
 
 
@@ -108,7 +110,7 @@ def load(path: str | None = None) -> Config:
 
 
 def from_dict(raw: dict, path: str = DEFAULT_PATH) -> Config:
-    """tomllib ciktisi (ham sozluk) -> Config. GUI onizlemesi de bunu kullanir."""
+    """tomllib output (raw dict) -> Config. The GUI preview uses this too."""
     general = {**DEFAULT_GENERAL, **raw.get("general", {})}
     theme = dict(THEMES.get(general.get("theme", "dark"), THEMES["dark"]))
     for k, v in raw.get("theme", {}).items():
@@ -117,20 +119,20 @@ def from_dict(raw: dict, path: str = DEFAULT_PATH) -> Config:
     led_colors = [_hex(c) for c in leds][:4]
     while len(led_colors) < 4:
         led_colors.append((0, 0, 0))
-    pages = [Page(p.get("name", f"Sayfa {i + 1}"), [_item(it) for it in p.get("items", [])])
+    pages = [Page(p.get("name", _("Page {n}").format(n=i + 1)), [_item(it) for it in p.get("items", [])])
              for i, p in enumerate(raw.get("strip", {}).get("pages", []))]
     if not pages:
-        pages = [Page("Ana", [Item("clock", width=240), Item("cpu"), Item("ram"), Item("volume", width=190)])]
+        pages = [Page(_("Main"), [Item("clock", width=240), Item("cpu"), Item("ram"), Item("volume", width=190)])]
     def _keys(lst):
         out = {}
         for k in lst:
             idx = int(k["index"])
             out[idx] = KeyCfg(idx, k.get("label", ""), k.get("icon", ""), k.get("action"))
         return out
-    keypages = [KeyPage(p.get("name", f"Tuslar {i + 1}"), _keys(p.get("keys", [])))
+    keypages = [KeyPage(p.get("name", _("Keys {n}").format(n=i + 1)), _keys(p.get("keys", [])))
                 for i, p in enumerate(raw.get("keypages", []))]
     if not keypages:
-        keypages = [KeyPage("Tuslar", _keys(raw.get("keys", [])))]
+        keypages = [KeyPage(_("Keys"), _keys(raw.get("keys", [])))]
     knobs = {}
     for k in raw.get("knobs", []):
         idx = int(k["index"])

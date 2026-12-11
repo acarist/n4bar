@@ -1,4 +1,4 @@
-"""Arayuz modeli ve onizleme testleri (GTK gerekir; yoksa atlanir, ekran gerekmez)."""
+"""GUI model and preview tests (need GTK; skipped otherwise, no display required)."""
 from __future__ import annotations
 
 import os
@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 EXAMPLE = os.path.join(ROOT, "config.example.toml")
+os.environ["N4BAR_LANG"] = "en"   # assertions below use the English source strings
 
 try:
     import gi
@@ -21,9 +22,12 @@ try:
     HAVE_GTK = True
 except Exception:  # noqa: BLE001
     HAVE_GTK = False
+else:
+    from n4bar import i18n
+    i18n.set_language("en")
 
 
-@unittest.skipUnless(HAVE_GTK, "GTK4/libadwaita yok")
+@unittest.skipUnless(HAVE_GTK, "GTK4/libadwaita not available")
 class ModelTests(unittest.TestCase):
     def setUp(self):
         from n4bar.gui.model import ConfigModel
@@ -64,7 +68,7 @@ class ModelTests(unittest.TestCase):
         i = self.m.insert_strip_item(0, 1, new_strip_item("text"))
         self.assertEqual(i, 1)
         self.assertEqual(self.m.strip_items(0)[1]["type"], "text")
-        j = self.m.move_strip_item(0, 1, n + 1)         # sona
+        j = self.m.move_strip_item(0, 1, n + 1)         # to the end
         self.assertEqual(j, n)
         self.assertEqual(self.m.strip_items(0)[-1]["type"], "text")
         self.m.remove_strip_item(0, n)
@@ -95,10 +99,10 @@ class ModelTests(unittest.TestCase):
         self.assertNotIn("keys", m.data)
 
 
-@unittest.skipUnless(HAVE_GTK, "GTK4/libadwaita yok")
+@unittest.skipUnless(HAVE_GTK, "GTK4/libadwaita not available")
 class PreviewTests(unittest.TestCase):
     def test_uses_app_renderer(self):
-        """GUI onizlemesi 'n4bar preview' ile ayni App.render_strip / render_key yolundan gecmeli."""
+        """The GUI preview must go through the same App.render_strip / render_key as 'n4bar preview'."""
         from n4bar.app import App
         from n4bar.gui.model import ConfigModel
         from n4bar.gui.preview import Previewer, strip_layout
@@ -126,14 +130,14 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual((tex.get_width(), tex.get_height()), (12, 7))
 
 
-@unittest.skipUnless(HAVE_GTK, "GTK4/libadwaita yok")
+@unittest.skipUnless(HAVE_GTK, "GTK4/libadwaita not available")
 class SpecTests(unittest.TestCase):
     def test_summaries_and_labels(self):
         from n4bar.gui.spec import summarize, type_label, action_label, new_action, ACTIONS, WIDGETS
-        self.assertEqual(summarize({"type": "volume", "delta": -5}), "Ses ± -5")
-        self.assertEqual(summarize({"type": "page", "goto": 2}), "Şerit sayfası → 2")
-        self.assertEqual(type_label("volume"), "Ses göstergesi")
-        self.assertEqual(action_label("volume"), "Ses ±")
+        self.assertEqual(summarize({"type": "volume", "delta": -5}), "Volume ± -5")
+        self.assertEqual(summarize({"type": "page", "goto": 2}), "Strip page → 2")
+        self.assertEqual(type_label("volume"), "Volume meter")
+        self.assertEqual(action_label("volume"), "Volume ±")
         for t in ACTIONS:
             a = new_action(t)
             self.assertEqual(a["type"], t)
@@ -144,7 +148,7 @@ class SpecTests(unittest.TestCase):
         from n4bar.gui.editors import keyevent_to_combo
         disp = Gdk.Display.get_default()
         if disp is None:
-            self.skipTest("ekran yok")
+            self.skipTest("no display")
         st = Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK
         self.assertEqual(keyevent_to_combo(Gdk.KEY_t, 0, st, disp), "ctrl+alt+t")
         self.assertEqual(keyevent_to_combo(Gdk.KEY_Return, 0, Gdk.ModifierType(0), disp), "enter")

@@ -1,4 +1,4 @@
-"""Cihaz onizlemesi: servisle ayni cizici (App.render_strip / render_key), cihaza dokunmaz."""
+"""Device preview: same renderer as the service (App.render_strip / render_key); never touches the device."""
 from __future__ import annotations
 
 from gi.repository import Gdk, GLib, Graphene, Gtk
@@ -7,7 +7,7 @@ from PIL import Image
 from ..app import App, DEFAULT_WIDTHS, GAP, MARGIN, W, TILE_H, TILE_Y
 from ..protocol import KEY_IMAGE_SIZE, STRIP_SIZE
 
-USABLE = W - 2 * MARGIN   # 784 px: karolar + aralar buraya sigmali
+USABLE = W - 2 * MARGIN   # 784 px: tiles + gaps must fit here
 
 
 def pil_to_texture(img: Image.Image) -> Gdk.Texture:
@@ -17,7 +17,7 @@ def pil_to_texture(img: Image.Image) -> Gdk.Texture:
 
 
 class FixedPicture(Gtk.Widget):
-    """Dokuyu tam olarak (w, h) piksel boyutunda cizer; Gtk.Picture gibi en-boy oranina gore buyumez."""
+    """Draws the texture at exactly (w, h) pixels; unlike Gtk.Picture it does not scale by aspect ratio."""
 
     def __init__(self, w: int, h: int):
         super().__init__()
@@ -49,7 +49,7 @@ def item_width(item: dict) -> int:
 
 
 def strip_layout(items: list[dict]) -> tuple[list[tuple[int, int, int] | None], int]:
-    """App._layout ile ayni kural. Donus: her karo icin (x0, x1, w) ya da None (sigmadi), toplam genislik."""
+    """Same rule as App._layout. Returns: (x0, x1, w) per tile or None (does not fit), and the total width."""
     out, x, total = [], MARGIN, 0
     for i, it in enumerate(items):
         w = item_width(it)
@@ -63,8 +63,8 @@ def strip_layout(items: list[dict]) -> tuple[list[tuple[int, int, int] | None], 
 
 
 class Previewer:
-    """Headless App uretir; ses/CPU/mikrofon gibi sistem saglayicilari paylasir ki her cizimde
-    yeniden sorgulanmasin (icerideki zaman esikleri korunur)."""
+    """Creates a headless App; shares system providers (audio/CPU/microphone) so they are not
+    re-queried on every draw (internal time thresholds are preserved)."""
 
     def __init__(self):
         self._shared = None

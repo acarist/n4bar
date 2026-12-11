@@ -1,4 +1,4 @@
-"""Simge dizini, simge dokulari ve kurulu .desktop uygulamalari (arayuz yardimcilari)."""
+"""Icon index, icon textures and installed .desktop applications (GUI helpers)."""
 from __future__ import annotations
 
 import os
@@ -16,7 +16,7 @@ _tex_cache: dict[tuple, Gdk.Texture | None] = {}
 
 
 def icon_names() -> list[str]:
-    """Simge temalarindaki tum adlar (render._build_index ile ayni kaynak), sirali."""
+    """All icon names in the icon themes (same source as render._build_index), sorted."""
     global _names
     with _lock:
         if _names is None:
@@ -48,7 +48,7 @@ def search_icons(query: str, limit: int = 160) -> list[str]:
     return (starts + contains)[:limit]
 
 
-# ---------- .desktop uygulamalari -----------------------------------------
+# ---------- .desktop applications -----------------------------------------
 _apps: list[dict] | None = None
 
 
@@ -77,7 +77,7 @@ def _parse_desktop(path: str) -> dict | None:
 
 
 def desktop_apps() -> list[dict]:
-    """Kurulu uygulamalar: [{id, Name, Icon, Comment, path}], ada gore sirali, id'ye gore tekil."""
+    """Installed applications: [{id, Name, Icon, Comment, path}], sorted by name, unique by id."""
     global _apps
     if _apps is None:
         seen: dict[str, dict] = {}
@@ -106,11 +106,11 @@ def find_app(app_id: str) -> dict | None:
 
 
 def idle_batch(items, fn, batch: int = 6):
-    """Uzun listeleri ana donguyu kilitlemeden parca parca isler."""
+    """Processes long lists in chunks without blocking the main loop."""
     it = iter(items)
 
     def step():
-        for _ in range(batch):
+        for _i in range(batch):
             try:
                 fn(next(it))
             except StopIteration:

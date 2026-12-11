@@ -1,10 +1,10 @@
-"""Basit TOML yazici. Standart kutuphanede okuyucu (tomllib) var, yazici yok.
+"""Simple TOML writer. The standard library has a reader (tomllib) but no writer.
 
-Cikti bicimi n4bar config dosyasina gore secildi:
-  - ust duzey sozlukler  -> [tablo]
-  - sozluk listeleri     -> [[tablo.dizisi]] (ic ice olanlar iki bosluk girintili)
-  - dizi elemani icindeki sozlukler -> satir ici tablo: action = { type = "app", desktop = "firefox" }
-tomllib.loads(dumps(d)) == d garantisi tests/test_config_roundtrip.py ile dogrulanir.
+Output format was chosen to suit the n4bar config file:
+  - top-level dicts      -> [table]
+  - lists of dicts       -> [[table.array]] (nested ones indented two spaces)
+  - dicts inside array elements -> inline table: action = { type = "app", desktop = "firefox" }
+tomllib.loads(dumps(d)) == d guarantee is verified by tests/test_config_roundtrip.py.
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def _path(parts: list[str]) -> str:
 
 
 def _value(v: Any) -> str:
-    if isinstance(v, bool):               # bool, int'ten once (bool int'in alt sinifi)
+    if isinstance(v, bool):               # bool before int (bool is a subclass of int)
         return "true" if v else "false"
     if isinstance(v, int):
         return str(v)
@@ -60,7 +60,7 @@ def _value(v: Any) -> str:
         if not v:
             return "{}"
         return "{ " + ", ".join(f"{_key(k)} = {_value(x)}" for k, x in v.items()) + " }"
-    raise TypeError(f"TOML'a yazilamayan deger: {type(v).__name__}")
+    raise TypeError(f"Value not writable to TOML: {type(v).__name__}")
 
 
 def _is_table_array(v: Any) -> bool:
@@ -68,7 +68,7 @@ def _is_table_array(v: Any) -> bool:
 
 
 def _emit_table(lines: list[str], path: list[str], d: dict, indent: str) -> None:
-    """Bir tablonun icerigi: once skaler/satir-ici degerler, sonra alt tablolar, sonra tablo dizileri."""
+    """Contents of a table: scalar/inline values first, then sub-tables, then arrays of tables."""
     scalars = [(k, v) for k, v in d.items() if not isinstance(v, dict) and not _is_table_array(v)]
     tables = [(k, v) for k, v in d.items() if isinstance(v, dict)]
     arrays = [(k, v) for k, v in d.items() if _is_table_array(v)]
@@ -90,7 +90,7 @@ def _emit_table(lines: list[str], path: list[str], d: dict, indent: str) -> None
 
 
 def _emit_array_element(lines: list[str], path: list[str], d: dict, indent: str) -> None:
-    """[[...]] elemani: sozluk degerleri satir ici; ic ice sozluk listeleri yeni [[...]] bloklari."""
+    """[[...]] element: dict values inline; nested lists of dicts become new [[...]] blocks."""
     nested = [(k, v) for k, v in d.items() if _is_table_array(v)]
     for k, v in d.items():
         if _is_table_array(v):

@@ -1,8 +1,9 @@
-"""Gunluk sekmesi: journalctl --user -u n4bar."""
+"""Log tab: journalctl --user -u n4bar."""
 from __future__ import annotations
 
 from gi.repository import GLib, Gtk
 
+from ..i18n import _
 from .util import run_async
 
 
@@ -12,16 +13,16 @@ class LogView(Gtk.Box):
         bar = Gtk.Box(spacing=8)
         self.lines = Gtk.SpinButton.new_with_range(50, 2000, 50)
         self.lines.set_value(200)
-        bar.append(Gtk.Label(label="Satır:"))
+        bar.append(Gtk.Label(label=_("Lines:")))
         bar.append(self.lines)
-        self.auto = Gtk.CheckButton(label="Otomatik yenile (3 sn)", active=True)
+        self.auto = Gtk.CheckButton(label=_("Auto-refresh (3 s)"), active=True)
         bar.append(self.auto)
-        self.errors_only = Gtk.CheckButton(label="Yalnızca uyarı/hata")
+        self.errors_only = Gtk.CheckButton(label=_("Warnings/errors only"))
         self.errors_only.connect("toggled", lambda *_: self.refresh())
         bar.append(self.errors_only)
         sp = Gtk.Box(hexpand=True)
         bar.append(sp)
-        b = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Yenile")
+        b = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=_("Refresh"))
         b.connect("clicked", lambda *_: self.refresh())
         bar.append(b)
         self.append(bar)
@@ -53,7 +54,7 @@ class LogView(Gtk.Box):
 
     def _done(self, rc, out, err):
         self._busy = False
-        txt = out if rc == 0 else (out + "\n" + err).strip() or f"journalctl hata kodu {rc}"
+        txt = out if rc == 0 else (out + "\n" + err).strip() or _("journalctl exited with code {rc}").format(rc=rc)
         if txt == self._last:
             return
         self._last = txt

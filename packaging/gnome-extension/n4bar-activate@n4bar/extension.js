@@ -1,7 +1,7 @@
-// n4bar Activate: ince yukleyici. Asil kod impl.js'de; her enable() icin onbellegi
-// atlatan bir sorgu parametresiyle yeniden import edilir, boylece
+// n4bar Activate: thin loader. The real code lives in impl.js; on every enable() it is
+// re-imported with a cache-busting query parameter, so
 //   gnome-extensions disable n4bar-activate@n4bar && gnome-extensions enable n4bar-activate@n4bar
-// oturumu kapatmadan yeni kodu yukler (Wayland'da Shell yeniden baslatilamaz).
+// loads new code without logging out (the Shell cannot be restarted on Wayland).
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 export default class N4barActivateExtension extends Extension {
@@ -13,7 +13,7 @@ export default class N4barActivateExtension extends Extension {
                 return;
             this._impl = new mod.Impl();
             this._impl.enable();
-        }).catch(e => console.error(`n4bar-activate: impl.js yuklenemedi: ${e}`));
+        }).catch(e => console.error(`n4bar-activate: failed to load impl.js: ${e}`));
     }
 
     disable() {

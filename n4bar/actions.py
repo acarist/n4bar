@@ -1,4 +1,4 @@
-"""Eylemler: uygulama ac, komut, URL, kisayol (uinput), ses, sayfa, parlaklik."""
+"""Actions: open app, command, URL, shortcut (uinput), audio, page, brightness."""
 from __future__ import annotations
 
 import logging
@@ -19,8 +19,8 @@ DESKTOP_DIRS = [
 
 
 def find_desktop(name: str) -> dict | None:
-    """'firefox' veya 'org.mozilla.firefox' -> {path, Name, Icon, Exec}"""
-    # "org.telegram.desktop" gibi adlar zaten ".desktop" ile bitebilir; iki olasiligi da dene
+    """'firefox' or 'org.mozilla.firefox' -> {path, Name, Icon, Exec}"""
+    # Names like "org.telegram.desktop" may already end in ".desktop"; try both
     candidates = [name + ".desktop"] + ([name] if name.endswith(".desktop") else [])
     for d in DESKTOP_DIRS:
         for fn in candidates:
@@ -54,11 +54,11 @@ def spawn(cmd, shell=False):
         subprocess.Popen(cmd, shell=shell, start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception as e:
-        log.error("komut calistirilamadi %r: %s", cmd, e)
+        log.error("could not run command %r: %s", cmd, e)
 
 
 class Hotkeys:
-    """evdev/uinput ile sanal klavye. Wayland ve X11'de calisir."""
+    """Virtual keyboard via evdev/uinput. Works on Wayland and X11."""
     MODS = {"ctrl": "KEY_LEFTCTRL", "control": "KEY_LEFTCTRL", "alt": "KEY_LEFTALT",
             "shift": "KEY_LEFTSHIFT", "super": "KEY_LEFTMETA", "meta": "KEY_LEFTMETA", "win": "KEY_LEFTMETA",
             "altgr": "KEY_RIGHTALT"}
@@ -87,10 +87,10 @@ class Hotkeys:
             caps = {ecodes.EV_KEY: [v for k, v in ecodes.ecodes.items() if k.startswith("KEY_") and v < 0x2ff]}
             self.ui = UInput(caps, name="n4bar-virtual-keyboard")
             self.ecodes = ecodes
-            time.sleep(0.3)  # masaustu ortaminin yeni klavyeyi gormesi icin
+            time.sleep(0.3)  # so the desktop environment notices the new keyboard
         except Exception as e:
             self.err = e
-            log.error("uinput klavye acilamadi (%s). python-evdev kurulu mu, /dev/uinput yazilabilir mi?", e)
+            log.error("could not open uinput keyboard (%s). Is python-evdev installed, is /dev/uinput writable?", e)
 
     def parse(self, combo: str) -> list[str]:
         out = []
@@ -116,7 +116,7 @@ class Hotkeys:
         for name in self.parse(combo):
             code = e.ecodes.get(name)
             if code is None:
-                log.error("bilinmeyen tus: %s", name)
+                log.error("unknown key: %s", name)
                 return
             keys.append(code)
         for k in keys:
@@ -141,13 +141,13 @@ class Actions:
         try:
             getattr(self, "do_" + t, self.do_unknown)(action, delta)
         except Exception as e:
-            log.exception("eylem hatasi %s: %s", t, e)
+            log.exception("action error %s: %s", t, e)
 
     def do_unknown(self, a, _):
-        log.error("bilinmeyen eylem tipi: %r", a)
+        log.error("unknown action type: %r", a)
 
     def _activate_via_shell(self, desktop_id: str) -> bool:
-        """GNOME Shell uzantisi (packaging/gnome-extension) varsa: calisiyorsa one getir, yoksa baslat."""
+        """If the GNOME Shell extension (packaging/gnome-extension) exists: raise the app if running, otherwise launch it."""
         try:
             r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.n4bar.Activate",
                                 "--object-path", "/org/n4bar/Activate",
@@ -170,7 +170,7 @@ class Actions:
         elif a.get("command"):
             spawn(a["command"], shell=True)
         else:
-            log.error("uygulama bulunamadi: %s", name)
+            log.error("app not found: %s", name)
 
     def do_command(self, a, _):
         spawn(a["command"], shell=True)
@@ -223,7 +223,7 @@ class Actions:
     def do_camera(self, a, _):
         self.app.camera.toggle()
         if self.app.camera.error:
-            log.error("kamera degistirilemedi: %s (sudo kurali icin README'ye bakin)", self.app.camera.error)
+            log.error("could not toggle camera: %s (see README for the sudo rule)", self.app.camera.error)
         self.app.dirty_keys = True
 
     def do_dnd(self, a, _):

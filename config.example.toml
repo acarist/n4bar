@@ -1,6 +1,6 @@
-# n4bar yapilandirmasi  ->  ~/.config/n4bar/config.toml
-# Degisiklikten sonra: systemctl --user restart n4bar
-# Onizleme (cihazsiz):  n4bar preview --out /tmp/strip.png
+# n4bar configuration  ->  ~/.config/n4bar/config.toml
+# After changing: systemctl --user restart n4bar
+# Preview (no device):   n4bar preview --out /tmp/strip.png
 
 [general]
 brightness = 60
@@ -13,12 +13,12 @@ idle_brightness = 10
 full_refresh_seconds = 300
 swipe_next_page = "left"
 theme = "dark"
-gpu_card = "auto"          # "auto" = en buyuk VRAM'li kart (RX 9070 XT), ya da "card1"
+gpu_card = "auto"          # "auto" = card with the most VRAM (RX 9070 XT), or "card1"
 
 [leds]
 colors = ["#ff6a00", "#1e90ff", "#2ecc71", "#ffffff"]
 
-# ================= DOKUNMATIK SERIT =================
+# ================= TOUCH STRIP =================
 [[strip.pages]]
 name = "Sistem"
 
@@ -80,8 +80,8 @@ name = "Medya"
   width = 164
   on_tap = { type = "mute" }
 
-# ================= TUS SAYFALARI =================
-# Tuslar 1..10: sol ustten saga, sonra alt sira. 4. dugme sayfalari degistirir.
+# ================= KEY PAGES =================
+# Keys 1..10: top-left to right, then the bottom row. Knob 4 switches pages.
 [[keypages]]
 name = "Uygulamalar"
 
@@ -131,26 +131,26 @@ name = "Uygulamalar"
 
   [[keypages.keys]]
   index = 10
-  action = { type = "sleep" }        # cihaz ekranini kapat / ac
+  action = { type = "sleep" }        # turn the device screen off / on
 
 [[keypages]]
 name = "Toplantı"
 
   [[keypages.keys]]
   index = 1
-  action = { type = "mute" }         # hoparlor sessiz / acik
+  action = { type = "mute" }         # speaker mute / unmute
 
   [[keypages.keys]]
   index = 2
-  action = { type = "mic" }          # tum mikrofonlar
+  action = { type = "mic" }          # all microphones
 
   [[keypages.keys]]
   index = 3
-  action = { type = "camera" }       # kamera (uvcvideo), sudo kurali gerekir
+  action = { type = "camera" }       # camera (uvcvideo), requires the sudo rule
 
   [[keypages.keys]]
   index = 4
-  action = { type = "dnd" }          # bildirimleri kapat / ac
+  action = { type = "dnd" }          # turn notifications off / on
 
   [[keypages.keys]]
   index = 5
@@ -185,27 +185,27 @@ name = "Toplantı"
   index = 10
   action = { type = "sleep" }
 
-# ================= DUGMELER =================
+# ================= KNOBS =================
 [[knobs]]
-index = 1                                    # ses
+index = 1                                    # volume
 rotate_left  = { type = "volume", delta = -5 }
 rotate_right = { type = "volume", delta = 5 }
 press        = { type = "mute" }
 
 [[knobs]]
-index = 2                                    # cihaz parlakligi
+index = 2                                    # device brightness
 rotate_left  = { type = "brightness", delta = -10 }
 rotate_right = { type = "brightness", delta = 10 }
 press        = { type = "sleep" }
 
 [[knobs]]
-index = 3                                    # serit sayfalari
+index = 3                                    # strip pages
 rotate_left  = { type = "page", delta = -1 }
 rotate_right = { type = "page", delta = 1 }
 press        = { type = "page", goto = 1 }
 
 [[knobs]]
-index = 4                                    # tus sayfalari
+index = 4                                    # key pages
 rotate_left  = { type = "keypage", delta = -1 }
 rotate_right = { type = "keypage", delta = 1 }
 press        = { type = "keypage", goto = 1 }

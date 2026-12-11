@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baslatici: paketi kurmadan `python3 run.py ...` ile calistirir."""
+"""Launcher: runs the package without installing it, via `python3 run.py ...`."""
 import os
 import sys
 

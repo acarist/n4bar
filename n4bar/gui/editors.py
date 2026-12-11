@@ -1,4 +1,4 @@
-"""Ozellik paneli: secili tus / serit karosu / dugme icin alanlar; simge, uygulama ve kisayol secicileri."""
+"""Properties panel: fields for the selected key / strip tile / knob; icon, app and hotkey pickers."""
 from __future__ import annotations
 
 import os
@@ -7,6 +7,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..app import STATEFUL
 from ..config import THEMES
+from ..i18n import _
 from .icons import desktop_apps, find_app, icon_texture, idle_batch, search_icons
 from .preview import item_width
 from .spec import (ACTIONS, WIDGETS, WIDGET_TYPES, KEY_ACTION_TYPES, KNOB_ACTION_TYPES, STRIP_ACTION_TYPES,
@@ -19,22 +20,22 @@ def _device_text_color(model):
     return th["text"]
 
 
-# ====================================================================== diyaloglar
+# ====================================================================== dialogs
 class IconPicker(Adw.Dialog):
-    """Sistem simge temalarinda arama (render._build_index ile ayni dizin) + dosya secme."""
+    """Search in system icon themes (same index as render._build_index) + file chooser."""
 
     def __init__(self, model, current: str, callback):
-        super().__init__(title="Simge seç", content_width=680, content_height=560)
+        super().__init__(title=_("Choose icon"), content_width=680, content_height=560)
         self.model, self.callback = model, callback
         self._timer = 0
         self._gen = 0
         tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=6, margin_bottom=10, margin_start=12, margin_end=12)
-        self.search = Gtk.SearchEntry(placeholder_text="Simge adı ara (örn. firefox, audio, media-playback)")
+        self.search = Gtk.SearchEntry(placeholder_text=_("Search icon names (e.g. firefox, audio, media-playback)"))
         self.search.connect("search-changed", self._on_search)
         box.append(self.search)
-        self.info = Gtk.Label(label="Cihazda görünecek şekilde çizilir: tek renkli simgeler tema metin rengine boyanır.", xalign=0, wrap=True)
+        self.info = Gtk.Label(label=_("Rendered as it will look on the device: monochrome icons are tinted with the theme text color."), xalign=0, wrap=True)
         self.info.add_css_class("caption"); self.info.add_css_class("dim-label")
         box.append(self.info)
         sw = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -43,16 +44,16 @@ class IconPicker(Adw.Dialog):
         sw.set_child(self.flow)
         box.append(sw)
         bottom = Gtk.Box(spacing=8)
-        self.entry = Gtk.Entry(text=current, hexpand=True, placeholder_text="ad ya da dosya yolu")
+        self.entry = Gtk.Entry(text=current, hexpand=True, placeholder_text=_("name or file path"))
         self.entry.connect("activate", lambda e: self._pick(e.get_text().strip()))
         bottom.append(self.entry)
-        fb = Gtk.Button(label="Dosya seç…")
+        fb = Gtk.Button(label=_("Choose file…"))
         fb.connect("clicked", self._file)
         bottom.append(fb)
-        clr = Gtk.Button(label="Temizle")
+        clr = Gtk.Button(label=_("Clear"))
         clr.connect("clicked", lambda *_: self._pick(""))
         bottom.append(clr)
-        ok = Gtk.Button(label="Kullan")
+        ok = Gtk.Button(label=_("Use"))
         ok.add_css_class("suggested-action")
         ok.connect("clicked", lambda *_: self._pick(self.entry.get_text().strip()))
         bottom.append(ok)
@@ -82,9 +83,9 @@ class IconPicker(Adw.Dialog):
             child = nxt
         names = search_icons(q) if len(q.strip()) >= 2 else []
         if not names:
-            self.info.set_text("Aramak için en az iki karakter yazın." if len(q.strip()) < 2 else "Eşleşen simge yok.")
+            self.info.set_text(_("Type at least two characters to search.") if len(q.strip()) < 2 else _("No matching icons."))
             return False
-        self.info.set_text(f"{len(names)} sonuç" + (" (ilk 160)" if len(names) >= 160 else ""))
+        self.info.set_text(_("{n} results").format(n=len(names)) + (_(" (first 160)") if len(names) >= 160 else ""))
         color = _device_text_color(self.model)
 
         def add(name):
@@ -110,8 +111,8 @@ class IconPicker(Adw.Dialog):
         return False
 
     def _file(self, *_):
-        dlg = Gtk.FileDialog(title="Simge dosyası")
-        f = Gtk.FileFilter(name="Görseller (png, svg, jpg)")
+        dlg = Gtk.FileDialog(title=_("Icon file"))
+        f = Gtk.FileFilter(name=_("Images (png, svg, jpg)"))
         for pat in ("*.png", "*.svg", "*.jpg", "*.jpeg"):
             f.add_pattern(pat)
         store = Gio.ListStore.new(Gtk.FileFilter)
@@ -133,12 +134,12 @@ class IconPicker(Adw.Dialog):
 
 class AppPicker(Adw.Dialog):
     def __init__(self, callback):
-        super().__init__(title="Uygulama seç", content_width=560, content_height=600)
+        super().__init__(title=_("Choose application"), content_width=560, content_height=600)
         self.callback = callback
         tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_bottom=8, margin_start=12, margin_end=12)
-        self.search = Gtk.SearchEntry(placeholder_text="Uygulama ara…")
+        self.search = Gtk.SearchEntry(placeholder_text=_("Search applications…"))
         self.search.connect("search-changed", lambda *_: self.listbox.invalidate_filter())
         box.append(self.search)
         sw = Gtk.ScrolledWindow(vexpand=True)
@@ -183,7 +184,7 @@ _MODIFIER_KEYS = {"control_l", "control_r", "shift_l", "shift_r", "alt_l", "alt_
 
 
 def keyevent_to_combo(keyval: int, keycode: int, state: Gdk.ModifierType, display: Gdk.Display) -> str | None:
-    """GTK tus olayi -> 'ctrl+alt+t' (n4bar.actions.Hotkeys.parse ile uyumlu). Yalniz degistirici ise None."""
+    """GTK key event -> 'ctrl+alt+t' (compatible with n4bar.actions.Hotkeys.parse). None if only a modifier."""
     base = keyval
     try:
         ok, keys, keyvals = display.map_keycode(keycode)
@@ -212,18 +213,18 @@ def keyevent_to_combo(keyval: int, keycode: int, state: Gdk.ModifierType, displa
 
 class HotkeyRecorder(Adw.Dialog):
     def __init__(self, callback):
-        super().__init__(title="Kısayol yakala", content_width=420, content_height=220)
+        super().__init__(title=_("Capture shortcut"), content_width=420, content_height=220)
         self.callback = callback
         tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=10, margin_bottom=16, margin_start=16, margin_end=16, valign=Gtk.Align.CENTER)
-        lbl = Gtk.Label(label="Tuş kombinasyonuna basın\n(Esc: vazgeç)", justify=Gtk.Justification.CENTER)
+        lbl = Gtk.Label(label=_("Press a key combination\n(Esc: cancel)"), justify=Gtk.Justification.CENTER)
         lbl.add_css_class("dim-label")
         box.append(lbl)
         self.big = Gtk.Label(label="…")
         self.big.add_css_class("title-1")
         box.append(self.big)
-        note = Gtk.Label(label="GNOME'un kendisine ayırdığı kısayollar (Super+… gibi) burada yakalanamayabilir; alana elle yazabilirsiniz.", wrap=True, justify=Gtk.Justification.CENTER)
+        note = Gtk.Label(label=_("Shortcuts reserved by GNOME (such as Super+…) may not be captured here; you can type them into the field instead."), wrap=True, justify=Gtk.Justification.CENTER)
         note.add_css_class("caption"); note.add_css_class("dim-label")
         box.append(note)
         tv.set_content(box)
@@ -245,20 +246,20 @@ class HotkeyRecorder(Adw.Dialog):
         return True
 
 
-# ====================================================================== satirlar
+# ====================================================================== rows
 class IconRow(Adw.ActionRow):
-    """Simge onizlemesi + ad + 'Seç…' / 'Temizle'."""
+    """Icon preview + name + 'Choose…' / 'Clear'."""
 
-    def __init__(self, model, title: str, getter, setter, subtitle_empty="Otomatik (eylem tipine göre)"):
+    def __init__(self, model, title: str, getter, setter, subtitle_empty=None):
         super().__init__(title=title)
-        self.model, self.getter, self.setter, self.empty = model, getter, setter, subtitle_empty
+        self.model, self.getter, self.setter, self.empty = model, getter, setter, subtitle_empty or _("Automatic (based on action type)")
         self.pic = Gtk.Picture(can_shrink=False, content_fit=Gtk.ContentFit.CONTAIN, valign=Gtk.Align.CENTER)
         self.pic.set_size_request(32, 32)
         self.add_prefix(self.pic)
-        b = Gtk.Button(label="Seç…", valign=Gtk.Align.CENTER)
+        b = Gtk.Button(label=_("Choose…"), valign=Gtk.Align.CENTER)
         b.connect("clicked", self._choose)
         self.add_suffix(b)
-        c = Gtk.Button(icon_name="edit-clear-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Temizle")
+        c = Gtk.Button(icon_name="edit-clear-symbolic", valign=Gtk.Align.CENTER, tooltip_text=_("Clear"))
         c.add_css_class("flat")
         c.connect("clicked", lambda *_: self._set(""))
         self.add_suffix(c)
@@ -280,11 +281,11 @@ class IconRow(Adw.ActionRow):
 
 class AppRow(Adw.ActionRow):
     def __init__(self, getter, setter):
-        super().__init__(title="Uygulama")
+        super().__init__(title=_("Application"))
         self.getter, self.setter = getter, setter
         self.img = Gtk.Image(pixel_size=28)
         self.add_prefix(self.img)
-        b = Gtk.Button(label="Seç…", valign=Gtk.Align.CENTER)
+        b = Gtk.Button(label=_("Choose…"), valign=Gtk.Align.CENTER)
         b.connect("clicked", lambda *_: AppPicker(self._set).present(self.get_root()))
         self.add_suffix(b)
         self.refresh()
@@ -300,7 +301,7 @@ class AppRow(Adw.ActionRow):
             else:
                 self.img.set_from_icon_name(icon)
         else:
-            self.set_subtitle(GLib.markup_escape_text(app_id) if app_id else "Seçilmedi")
+            self.set_subtitle(GLib.markup_escape_text(app_id) if app_id else _("Not selected"))
             self.img.set_from_icon_name("application-x-executable")
 
     def _set(self, app_id):
@@ -308,10 +309,10 @@ class AppRow(Adw.ActionRow):
         self.refresh()
 
 
-# ====================================================================== eylem duzenleyici
+# ====================================================================== action editor
 class ActionEditor(Adw.PreferencesGroup):
-    """Bir eylem sozlugunu duzenler. `get_action()` sozlugu (ya da None) dondurur, `set_action(d)` yerine koyar.
-    kind: "key" | "knob" | "on_tap" (eylem sozlugu: {type, ...}) | "strip" (karonun kendisi; label/icon/width korunur)."""
+    """Edits an action dict. `get_action()` returns the dict (or None), `set_action(d)` replaces it.
+    kind: "key" | "knob" | "on_tap" (action dict: {type, ...}) | "strip" (the tile itself; label/icon/width are preserved)."""
 
     def __init__(self, model, get_action, set_action, kind: str, title: str = "", allow_none: bool = True, on_type_changed=None):
         super().__init__(title=title)
@@ -329,14 +330,14 @@ class ActionEditor(Adw.PreferencesGroup):
             self.type_labels = [ACTIONS[t]["label"] for t in ids]
         if allow_none:
             self.type_ids.insert(0, None)
-            self.type_labels.insert(0, "Yok")
-        self.type_row = Adw.ComboRow(title="Eylem tipi" if kind != "strip" else "Karo tipi")
+            self.type_labels.insert(0, _("None"))
+        self.type_row = Adw.ComboRow(title=_("Action type") if kind != "strip" else _("Tile type"))
         self.type_row.set_model(Gtk.StringList.new(self.type_labels))
         self.type_row.connect("notify::selected", self._type_changed)
         self.add(self.type_row)
         self.rebuild()
 
-    # ---- tip
+    # ---- type
     def _current_type_id(self):
         a = self.get_action()
         if not a:
@@ -380,7 +381,7 @@ class ActionEditor(Adw.PreferencesGroup):
         if self.on_type_changed:
             self.on_type_changed()
 
-    # ---- alanlar
+    # ---- fields
     def _build_fields(self):
         for r in self._rows:
             self.remove(r)
@@ -414,7 +415,7 @@ class ActionEditor(Adw.PreferencesGroup):
         kind = f[0]
         a = self._a()
         if kind == "entry":
-            _, key, title, default, hint = f
+            _kind, key, title, default, hint = f
             row = Adw.EntryRow(title=title)
             row.set_text(str(a.get(key, "")))
             if hint:
@@ -422,7 +423,7 @@ class ActionEditor(Adw.PreferencesGroup):
             row.connect("changed", lambda r, k=key: self._set(k, r.get_text()))
             self._add(row)
         elif kind == "spin":
-            _, key, title, default, (lo, hi, step, digits) = f
+            _kind, key, title, default, (lo, hi, step, digits) = f
             row = Adw.SpinRow.new_with_range(lo, hi, step)
             row.set_title(title)
             row.set_digits(digits)
@@ -430,12 +431,12 @@ class ActionEditor(Adw.PreferencesGroup):
             row.connect("notify::value", lambda r, _p, k=key, d=digits: self._set(k, round(r.get_value(), d) if d else int(r.get_value())))
             self._add(row)
         elif kind == "switch":
-            _, key, title, default = f
+            _kind, key, title, default = f
             row = Adw.SwitchRow(title=title, active=bool(a.get(key, default)))
             row.connect("notify::active", lambda r, _p, k=key: self._set(k, r.get_active() or None))
             self._add(row)
         elif kind == "combo":
-            _, key, title, default, choices = f
+            _kind, key, title, default, choices = f
             row = Adw.ComboRow(title=title)
             row.set_model(Gtk.StringList.new([c[1] for c in choices]))
             vals = [c[0] for c in choices]
@@ -444,28 +445,28 @@ class ActionEditor(Adw.PreferencesGroup):
             row.connect("notify::selected", lambda r, _p, k=key, v=vals: self._set(k, v[r.get_selected()]))
             self._add(row)
         elif kind == "app":
-            _, key, title = f
+            _kind, key, title = f
             row = AppRow(lambda k=key: self._a().get(k, ""), lambda v, k=key: self._set(k, v, remove_if_empty=False))
             self._add(row)
         elif kind == "hotkey":
-            _, key, title = f
+            _kind, key, title = f
             row = Adw.EntryRow(title=title)
             row.set_text(str(a.get(key, "")))
-            row.set_tooltip_text("örn. ctrl+alt+t, super+a, playpause")
+            row.set_tooltip_text(_("e.g. ctrl+alt+t, super+a, playpause"))
             row.connect("changed", lambda r, k=key: self._set(k, r.get_text(), remove_if_empty=False))
-            b = Gtk.Button(icon_name="input-keyboard-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Basarak yakala")
+            b = Gtk.Button(icon_name="input-keyboard-symbolic", valign=Gtk.Align.CENTER, tooltip_text=_("Capture by pressing"))
             b.add_css_class("flat")
             b.connect("clicked", lambda *_: HotkeyRecorder(lambda c: row.set_text(c)).present(self.get_root()))
             row.add_suffix(b)
             self._add(row)
         elif kind == "mode":
-            _, keys, title, modes = f
+            _kind, keys, title, modes = f
             cur_mode = next((m for m in modes if m[0] in a), modes[0])
             mode_row = Adw.ComboRow(title=title)
             mode_row.set_model(Gtk.StringList.new([m[1] for m in modes]))
             mode_row.set_selected(modes.index(cur_mode))
             val_row = Adw.SpinRow.new_with_range(*cur_mode[3])
-            val_row.set_title("Değer")
+            val_row.set_title(_("Value"))
             val_row.set_value(float(a.get(cur_mode[0], cur_mode[2])))
 
             def mode_changed(r, _p):
@@ -489,24 +490,24 @@ class ActionEditor(Adw.PreferencesGroup):
 
     def _stateful_rows(self, t):
         on_icon, off_icon, on_label, off_label = STATEFUL[t]
-        hdr = Adw.ActionRow(title="Durum görünümü (isteğe bağlı)",
-                            subtitle=f"Açık: “{on_label}” / Kapalı: “{off_label}”; boş bırakılırsa varsayılan simge ve etiket kullanılır")
+        hdr = Adw.ActionRow(title=_("State appearance (optional)"),
+                            subtitle=_("On: “{on}” / Off: “{off}”; leave empty to use the default icon and label").format(on=on_label, off=off_label))
         hdr.add_css_class("dim-label")
         self._add(hdr)
-        for key, title in (("label_on", "Etiket (açık)"), ("label_off", "Etiket (kapalı)")):
+        for key, title in (("label_on", _("Label (on)")), ("label_off", _("Label (off)"))):
             row = Adw.EntryRow(title=title)
             row.set_text(str(self._a().get(key, "")))
             row.connect("changed", lambda r, k=key: self._set(k, r.get_text()))
             self._add(row)
-        for key, title, dflt in (("icon_on", "Simge (açık)", on_icon), ("icon_off", "Simge (kapalı)", off_icon)):
+        for key, title, dflt in (("icon_on", _("Icon (on)"), on_icon), ("icon_off", _("Icon (off)"), off_icon)):
             row = IconRow(self.model, title, lambda k=key: self._a().get(k, ""), lambda v, k=key: self._set(k, v),
-                          subtitle_empty=f"Varsayılan: {dflt}")
+                          subtitle_empty=_("Default: {icon}").format(icon=dflt))
             self._add(row)
 
 
 # ====================================================================== panel
 class PropertyPanel(Gtk.Box):
-    """Sagdaki panel; secime gore icerigi yeniden kurar."""
+    """Right-hand panel; rebuilds its content according to the selection."""
 
     def __init__(self, model, device_view):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -522,9 +523,8 @@ class PropertyPanel(Gtk.Box):
     def rebuild(self):
         sel = self.view.selection
         if sel is None:
-            self._set_content(Adw.StatusPage(icon_name="input-touchpad-symbolic", title="Özellikler",
-                                             description="Düzenlemek için bir tuşa, şerit karosuna ya da düğmeye tıklayın.\n"
-                                                         "Soldaki paletten sürükleyip bırakarak eylem atayabilirsiniz."))
+            self._set_content(Adw.StatusPage(icon_name="input-touchpad-symbolic", title=_("Properties"),
+                                             description=_("Click a key, a strip tile or a knob to edit it.\nDrag entries from the palette on the left to assign actions.")))
             return
         kind = sel[0]
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=12, margin_bottom=18, margin_start=12, margin_end=12)
@@ -536,17 +536,16 @@ class PropertyPanel(Gtk.Box):
             self._build_knob(box, sel[1])
         elif kind == "strippage":
             page = self.model.pages[sel[1]]
-            self._set_content(Adw.StatusPage(icon_name="view-list-symbolic", title=f"Şerit sayfası: {page.get('name', '')}",
-                                             description=f"{len(page.get('items', []))} karo. Paletten sürükleyin ya da + ile ekleyin;\n"
-                                                         "karoları sürükleyerek sıralayın."))
+            self._set_content(Adw.StatusPage(icon_name="view-list-symbolic", title=_("Strip page: {name}").format(name=page.get("name", "")),
+                                             description=_("{n} tiles. Drag from the palette or use + to add;\ndrag tiles to reorder them.").format(n=len(page.get("items", [])))))
             return
         self._set_content(box)
 
-    # ---- tus
+    # ---- key
     def _build_key(self, box, page_idx, index):
         model = self.model
         pname = model.keypages[page_idx].get("name", "")
-        g = Adw.PreferencesGroup(title=f"Tuş {index}", description=f"Sayfa: {pname}")
+        g = Adw.PreferencesGroup(title=_("Key {n}").format(n=index), description=_("Page: {name}").format(name=pname))
         key = model.key(page_idx, index)
 
         def ensure():
@@ -564,12 +563,12 @@ class PropertyPanel(Gtk.Box):
             else:
                 d[k] = v
             model.touch()
-        lab = Adw.EntryRow(title="Etiket")
+        lab = Adw.EntryRow(title=_("Label"))
         lab.set_text((key or {}).get("label", ""))
-        lab.set_tooltip_text("Boşsa uygulama adı ya da eylem adı yazılır")
+        lab.set_tooltip_text(_("If empty, the application or action name is shown"))
         lab.connect("changed", lambda r: set_field("label", r.get_text()))
         g.add(lab)
-        g.add(IconRow(model, "Simge", lambda: (model.key(page_idx, index) or {}).get("icon", ""), lambda v: set_field("icon", v)))
+        g.add(IconRow(model, _("Icon"), lambda: (model.key(page_idx, index) or {}).get("icon", ""), lambda v: set_field("icon", v)))
         box.append(g)
 
         def get_action():
@@ -581,8 +580,8 @@ class PropertyPanel(Gtk.Box):
                 d.pop("action", None)
             else:
                 d["action"] = a
-        box.append(ActionEditor(model, get_action, set_action, "key", title="Eylem"))
-        btn = Gtk.Button(label="Tuşu temizle", halign=Gtk.Align.END)
+        box.append(ActionEditor(model, get_action, set_action, "key", title=_("Action")))
+        btn = Gtk.Button(label=_("Clear key"), halign=Gtk.Align.END)
         btn.add_css_class("destructive-action")
 
         def clear():
@@ -591,7 +590,7 @@ class PropertyPanel(Gtk.Box):
         btn.connect("clicked", lambda *_: clear())
         box.append(btn)
 
-    # ---- serit karosu
+    # ---- strip tile
     def _build_strip(self, box, page_idx, idx):
         model = self.model
         items = model.strip_items(page_idx)
@@ -601,10 +600,10 @@ class PropertyPanel(Gtk.Box):
         item = items[idx]
         t = item.get("type", "")
         pname = model.pages[page_idx].get("name", "")
-        g = Adw.PreferencesGroup(title=f"Karo {idx + 1}: {type_label(t)}", description=f"Sayfa: {pname}")
+        g = Adw.PreferencesGroup(title=_("Tile {n}: {type}").format(n=idx + 1, type=type_label(t)), description=_("Page: {name}").format(name=pname))
         wrow = Adw.SpinRow.new_with_range(20, 784, 1)
-        wrow.set_title("Genişlik (px)")
-        wrow.set_subtitle("Şerit 800 px; karolar arasında 10 px boşluk")
+        wrow.set_title(_("Width (px)"))
+        wrow.set_subtitle(_("The strip is 800 px wide with a 10 px gap between tiles"))
         wrow.set_value(item_width(item))
         wrow.connect("notify::value", lambda r, _p: (items[idx].__setitem__("width", int(r.get_value())), model.touch()))
         g.add(wrow)
@@ -623,15 +622,15 @@ class PropertyPanel(Gtk.Box):
         def on_type_changed():
             self.view.schedule_refresh()
             self.rebuild()
-        box.append(ActionEditor(model, get_item, set_item, "strip", title="Tip ve ayarlar", allow_none=False, on_type_changed=on_type_changed))
+        box.append(ActionEditor(model, get_item, set_item, "strip", title=_("Type and settings"), allow_none=False, on_type_changed=on_type_changed))
 
         if t not in WIDGET_TYPES:
-            g2 = Adw.PreferencesGroup(title="Görünüm")
-            lab = Adw.EntryRow(title="Etiket")
+            g2 = Adw.PreferencesGroup(title=_("Appearance"))
+            lab = Adw.EntryRow(title=_("Label"))
             lab.set_text(item.get("label", ""))
             lab.connect("changed", lambda r: (self._setk(get_item(), "label", r.get_text()), model.touch()))
             g2.add(lab)
-            g2.add(IconRow(model, "Simge", lambda: (get_item() or {}).get("icon", ""), lambda v: (self._setk(get_item(), "icon", v), model.touch())))
+            g2.add(IconRow(model, _("Icon"), lambda: (get_item() or {}).get("icon", ""), lambda v: (self._setk(get_item(), "icon", v), model.touch())))
             box.append(g2)
         if t == "volume":
             def get_tap():
@@ -643,17 +642,17 @@ class PropertyPanel(Gtk.Box):
                     it.pop("on_tap", None)
                 else:
                     it["on_tap"] = a
-            box.append(ActionEditor(model, get_tap, set_tap, "on_tap", title="Dokununca (on_tap)"))
+            box.append(ActionEditor(model, get_tap, set_tap, "on_tap", title=_("On tap (on_tap)")))
 
         row = Gtk.Box(spacing=6, halign=Gtk.Align.END)
-        for label, icon, cb in (("Sola", "go-previous-symbolic", lambda: self._move_item(page_idx, idx, -1)),
-                                ("Sağa", "go-next-symbolic", lambda: self._move_item(page_idx, idx, 1))):
+        for label, icon, cb in ((_("Left"), "go-previous-symbolic", lambda: self._move_item(page_idx, idx, -1)),
+                                (_("Right"), "go-next-symbolic", lambda: self._move_item(page_idx, idx, 1))):
             b = Gtk.Button(label=label, icon_name=icon)
             b.set_child(Gtk.Box(spacing=4))
             b.get_child().append(Gtk.Image.new_from_icon_name(icon)); b.get_child().append(Gtk.Label(label=label))
             b.connect("clicked", lambda _b, f=cb: f())
             row.append(b)
-        d = Gtk.Button(label="Karoyu sil")
+        d = Gtk.Button(label=_("Delete tile"))
         d.add_css_class("destructive-action")
 
         def remove():
@@ -680,13 +679,13 @@ class PropertyPanel(Gtk.Box):
         j = self.model.move_strip_item(page_idx, idx, dst)
         self.view.select(("strip", page_idx, j))
 
-    # ---- dugme
+    # ---- knob
     def _build_knob(self, box, index):
         model = self.model
-        hints = {1: "Varsayılan: ses", 2: "Varsayılan: parlaklık", 3: "Varsayılan: şerit sayfaları", 4: "Varsayılan: tuş sayfaları"}
-        g = Adw.PreferencesGroup(title=f"Düğme {index}", description=hints.get(index, ""))
+        hints = {1: _("Default: volume"), 2: _("Default: brightness"), 3: _("Default: strip pages"), 4: _("Default: key pages")}
+        g = Adw.PreferencesGroup(title=_("Knob {n}").format(n=index), description=hints.get(index, ""))
         box.append(g)
-        for key, title in (("rotate_left", "Sola çevirme"), ("rotate_right", "Sağa çevirme"), ("press", "Basma")):
+        for key, title in (("rotate_left", _("Rotate left")), ("rotate_right", _("Rotate right")), ("press", _("Press"))):
             def get_a(k=key):
                 kn = model.knob(index)
                 return kn.get(k) if kn else None
@@ -698,12 +697,12 @@ class PropertyPanel(Gtk.Box):
                 else:
                     kn[k] = a
             box.append(ActionEditor(model, get_a, set_a, "knob", title=title))
-        btn = Gtk.Button(label="Düğmeyi temizle", halign=Gtk.Align.END)
+        btn = Gtk.Button(label=_("Clear knob"), halign=Gtk.Align.END)
         btn.add_css_class("destructive-action")
 
         def clear():
             model.knobs[:] = [k for k in model.knobs if int(k.get("index", 0)) != index]
             model.touch()
             self.view.reselect()
-        btn.connect("clicked", lambda *_: confirm(self, "Düğme temizlensin mi?", f"Düğme {index} eylemleri silinecek.", "Temizle", clear, destructive=True))
+        btn.connect("clicked", lambda *_: confirm(self, _("Clear this knob?"), _("The actions of knob {n} will be removed.").format(n=index), _("Clear"), clear, destructive=True))
         box.append(btn)
