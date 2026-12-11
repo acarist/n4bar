@@ -1,0 +1,4 @@
+# Kamera ac/kapa eylemi (uvcvideo modulunu yukle/kaldir) icin sifresiz sudo.
+# Kurulum:  sudo install -m 440 packaging/n4bar-sudoers /etc/sudoers.d/n4bar
+# KULLANICI yerine kendi kullanici adinizi yazin.
+acarist ALL=(root) NOPASSWD: /usr/bin/modprobe -r uvcvideo, /usr/bin/modprobe uvcvideo

@@ -1,0 +1,211 @@
+# n4bar yapilandirmasi  ->  ~/.config/n4bar/config.toml
+# Degisiklikten sonra: systemctl --user restart n4bar
+# Onizleme (cihazsiz):  n4bar preview --out /tmp/strip.png
+
+[general]
+brightness = 60
+led_brightness = 30
+vibration = false
+page_flash_ms = 700
+tick_seconds = 1.0
+idle_seconds = 0
+idle_brightness = 10
+full_refresh_seconds = 300
+swipe_next_page = "left"
+theme = "dark"
+gpu_card = "auto"          # "auto" = en buyuk VRAM'li kart (RX 9070 XT), ya da "card1"
+
+[leds]
+colors = ["#ff6a00", "#1e90ff", "#2ecc71", "#ffffff"]
+
+# ================= DOKUNMATIK SERIT =================
+[[strip.pages]]
+name = "Sistem"
+
+  [[strip.pages.items]]
+  type = "cpu"
+  width = 141
+
+  [[strip.pages.items]]
+  type = "gpu"
+  width = 141
+
+  [[strip.pages.items]]
+  type = "ram"
+  width = 141
+
+  [[strip.pages.items]]
+  type = "clock"
+  width = 180
+  format = "%H:%M"
+  sub = "%d %b %a"
+
+  [[strip.pages.items]]
+  type = "volume"
+  width = 141
+  on_tap = { type = "mute" }
+
+[[strip.pages]]
+name = "Medya"
+
+  [[strip.pages.items]]
+  type = "media"
+  label = "Önceki"
+  icon = "media-skip-backward"
+  action = "prev"
+  width = 140
+
+  [[strip.pages.items]]
+  type = "media"
+  label = "Oynat / Durdur"
+  icon = "media-playback-start"
+  action = "playpause"
+  width = 160
+
+  [[strip.pages.items]]
+  type = "media"
+  label = "Sonraki"
+  icon = "media-skip-forward"
+  action = "next"
+  width = 140
+
+  [[strip.pages.items]]
+  type = "mute"
+  label = "Sessiz"
+  icon = "audio-volume-muted"
+  width = 140
+
+  [[strip.pages.items]]
+  type = "volume"
+  width = 164
+  on_tap = { type = "mute" }
+
+# ================= TUS SAYFALARI =================
+# Tuslar 1..10: sol ustten saga, sonra alt sira. 4. dugme sayfalari degistirir.
+[[keypages]]
+name = "Uygulamalar"
+
+  [[keypages.keys]]
+  index = 1
+  action = { type = "app", desktop = "firefox" }
+
+  [[keypages.keys]]
+  index = 2
+  label = "Claude"
+  action = { type = "app", desktop = "com.anthropic.Claude" }
+
+  [[keypages.keys]]
+  index = 3
+  label = "ChatGPT"
+  action = { type = "app", desktop = "chatgpt" }
+
+  [[keypages.keys]]
+  index = 4
+  label = "Hermes"
+  action = { type = "app", desktop = "com.nousresearch.hermes" }
+
+  [[keypages.keys]]
+  index = 5
+  label = "Slack"
+  action = { type = "app", desktop = "slack" }
+
+  [[keypages.keys]]
+  index = 6
+  label = "Dosyalar"
+  action = { type = "app", desktop = "org.gnome.Nautilus" }
+
+  [[keypages.keys]]
+  index = 7
+  label = "Stremio"
+  action = { type = "app", desktop = "com.stremio.stremio" }
+
+  [[keypages.keys]]
+  index = 8
+  label = "Ptyxis"
+  action = { type = "app", desktop = "org.gnome.Ptyxis" }
+
+  [[keypages.keys]]
+  index = 9
+  label = "Telegram"
+  action = { type = "app", desktop = "org.telegram.desktop" }
+
+  [[keypages.keys]]
+  index = 10
+  action = { type = "sleep" }        # cihaz ekranini kapat / ac
+
+[[keypages]]
+name = "Toplantı"
+
+  [[keypages.keys]]
+  index = 1
+  action = { type = "mute" }         # hoparlor sessiz / acik
+
+  [[keypages.keys]]
+  index = 2
+  action = { type = "mic" }          # tum mikrofonlar
+
+  [[keypages.keys]]
+  index = 3
+  action = { type = "camera" }       # kamera (uvcvideo), sudo kurali gerekir
+
+  [[keypages.keys]]
+  index = 4
+  action = { type = "dnd" }          # bildirimleri kapat / ac
+
+  [[keypages.keys]]
+  index = 5
+  label = "Ses -"
+  icon = "audio-volume-low"
+  action = { type = "volume", delta = -10 }
+
+  [[keypages.keys]]
+  index = 6
+  label = "Ses +"
+  icon = "audio-volume-high"
+  action = { type = "volume", delta = 10 }
+
+  [[keypages.keys]]
+  index = 7
+  label = "Kilitle"
+  icon = "system-lock-screen"
+  action = { type = "lock" }
+
+  [[keypages.keys]]
+  index = 8
+  label = "Slack"
+  action = { type = "app", desktop = "slack" }
+
+  [[keypages.keys]]
+  index = 9
+  label = "Oynat/Durdur"
+  icon = "media-playback-start"
+  action = { type = "media", action = "playpause" }
+
+  [[keypages.keys]]
+  index = 10
+  action = { type = "sleep" }
+
+# ================= DUGMELER =================
+[[knobs]]
+index = 1                                    # ses
+rotate_left  = { type = "volume", delta = -5 }
+rotate_right = { type = "volume", delta = 5 }
+press        = { type = "mute" }
+
+[[knobs]]
+index = 2                                    # cihaz parlakligi
+rotate_left  = { type = "brightness", delta = -10 }
+rotate_right = { type = "brightness", delta = 10 }
+press        = { type = "sleep" }
+
+[[knobs]]
+index = 3                                    # serit sayfalari
+rotate_left  = { type = "page", delta = -1 }
+rotate_right = { type = "page", delta = 1 }
+press        = { type = "page", goto = 1 }
+
+[[knobs]]
+index = 4                                    # tus sayfalari
+rotate_left  = { type = "keypage", delta = -1 }
+rotate_right = { type = "keypage", delta = 1 }
+press        = { type = "keypage", goto = 1 }
