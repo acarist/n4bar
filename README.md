@@ -194,7 +194,7 @@ password-less rule:
 sudo install -m 440 packaging/n4bar-sudoers /etc/sudoers.d/n4bar
 ```
 
-Replace the user name in the file with yours. Without the rule the key logs an error and does nothing.
+Replace `USERNAME` in the file with your user name. Without the rule the key logs an error and does nothing.
 
 ## Troubleshooting
 
@@ -204,6 +204,10 @@ Replace the user name in the file with yours. Without the rule the key logs an e
 - Strip garbled: is OpenDeck closed? `pgrep -a opendeck`.
 - Taps hit the wrong tile: look at the X values with `n4bar events --raw`; tiles are laid out left to
   right in config order.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 ## Development
 

@@ -1,4 +1,4 @@
 # Passwordless sudo for the camera on/off action (load/unload the uvcvideo module).
 # Install:  sudo install -m 440 packaging/n4bar-sudoers /etc/sudoers.d/n4bar
 # Replace the username below with your own.
-acarist ALL=(root) NOPASSWD: /usr/bin/modprobe -r uvcvideo, /usr/bin/modprobe uvcvideo
+USERNAME ALL=(root) NOPASSWD: /usr/bin/modprobe -r uvcvideo, /usr/bin/modprobe uvcvideo
