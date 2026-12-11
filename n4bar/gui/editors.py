@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import os
 
-from gi.repository import Adw, Gdk, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..app import STATEFUL
 from ..config import THEMES
 from .icons import desktop_apps, find_app, icon_texture, idle_batch, search_icons
-from .spec import (ACTIONS, WIDGETS, KEY_ACTION_TYPES, KNOB_ACTION_TYPES, STRIP_ACTION_TYPES,
+from .preview import item_width
+from .spec import (ACTIONS, WIDGETS, WIDGET_TYPES, KEY_ACTION_TYPES, KNOB_ACTION_TYPES, STRIP_ACTION_TYPES,
                    new_action, new_strip_item, strip_spec_for, type_label)
 from .util import confirm
 
@@ -113,8 +114,6 @@ class IconPicker(Adw.Dialog):
         f = Gtk.FileFilter(name="Görseller (png, svg, jpg)")
         for pat in ("*.png", "*.svg", "*.jpg", "*.jpeg"):
             f.add_pattern(pat)
-        fl = Gtk.ListStore if False else None  # noqa
-        from gi.repository import Gio
         store = Gio.ListStore.new(Gtk.FileFilter)
         store.append(f)
         dlg.set_filters(store)
@@ -125,7 +124,7 @@ class IconPicker(Adw.Dialog):
             except GLib.Error:
                 return
             self._pick(gf.get_path())
-        dlg.open(self.get_root() if hasattr(self, "get_root") else None, None, done)
+        dlg.open(self.get_root(), None, done)
 
     def _pick(self, name):
         self.callback(name)
@@ -606,7 +605,6 @@ class PropertyPanel(Gtk.Box):
         wrow = Adw.SpinRow.new_with_range(20, 784, 1)
         wrow.set_title("Genişlik (px)")
         wrow.set_subtitle("Şerit 800 px; karolar arasında 10 px boşluk")
-        from .preview import item_width
         wrow.set_value(item_width(item))
         wrow.connect("notify::value", lambda r, _p: (items[idx].__setitem__("width", int(r.get_value())), model.touch()))
         g.add(wrow)
@@ -627,7 +625,6 @@ class PropertyPanel(Gtk.Box):
             self.rebuild()
         box.append(ActionEditor(model, get_item, set_item, "strip", title="Tip ve ayarlar", allow_none=False, on_type_changed=on_type_changed))
 
-        from .spec import WIDGET_TYPES
         if t not in WIDGET_TYPES:
             g2 = Adw.PreferencesGroup(title="Görünüm")
             lab = Adw.EntryRow(title="Etiket")
