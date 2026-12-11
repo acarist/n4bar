@@ -142,11 +142,11 @@ name = "Toplantı"
 
   [[keypages.keys]]
   index = 2
-  action = { type = "mic" }          # all microphones
+  action = { type = "meeting", control = "mic" }          # all microphones
 
   [[keypages.keys]]
   index = 3
-  action = { type = "camera" }       # camera (uvcvideo), requires the sudo rule
+  action = { type = "meeting", control = "camera" }       # camera (uvcvideo), requires the sudo rule
 
   [[keypages.keys]]
   index = 4

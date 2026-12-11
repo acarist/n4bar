@@ -11,6 +11,9 @@ USB-HID and drives the touch strip much like the vendor's "Touch Bar Mode":
   command output, and tap-to-run actions (application, command, URL, keyboard shortcut, media).
 - 10 physical keys: icon + label + action; **key pages** (e.g. Apps / Meeting) switched with a knob.
 - Stateful keys: speaker, microphone, camera and do-not-disturb turn red when muted/disabled.
+- Meeting keys: toggle mic / camera inside Google Meet, Zoom, Teams, Slack huddles, Discord, Jitsi or
+  Webex by sending the app its own shortcut (the system-level `mic` / `camera` actions are not seen
+  by meeting apps, and the camera module cannot be unloaded while a call is using it).
 - 4 rotary knobs: rotate left/right and press actions (volume, brightness, page, media...).
 - Knob LED colors, screen brightness, vibration, idle dimming.
 - A **settings window** (`n4bar gui`, GTK4 + libadwaita) with drag-and-drop editing and live previews.
@@ -178,8 +181,9 @@ Tile types:
 | `mute` | | toggle speaker mute |
 | `page` | `delta` or `goto` | switch strip page |
 | `keypage` | `delta` or `goto` | switch key page |
-| `mic` | | mute / unmute all microphones |
-| `camera` | | disable / enable the camera (uvcvideo; needs a sudo rule, see packaging/n4bar-sudoers) |
+| `mic` | | mute / unmute all microphones (system level, PipeWire) |
+| `camera` | | disable / enable the camera (uvcvideo; needs a sudo rule, see packaging/n4bar-sudoers). Fails while an app is streaming from the camera |
+| `meeting` | `control` (`mic`, `camera`, `hand`, `leave`), `app` (`auto`, `meet`, `zoom`, `teams`, `slack`, `discord`, `jitsi`, `webex`), `fallback`, `restore_focus` | toggles the control **inside the meeting app**: finds the meeting window through the GNOME extension, focuses it, sends the app's own shortcut (Meet `Ctrl+D`/`Ctrl+E`, Zoom `Alt+A`/`Alt+V`, Teams `Ctrl+Shift+M`/`Ctrl+Shift+O`, Slack huddle `Ctrl+Shift+Space`...) and returns focus. `auto` picks the most recently used meeting window. With no meeting window, `mic` falls back to the system-wide mute (`fallback = "none"` disables that) |
 | `dnd` | | turn GNOME notification banners off / on |
 | `lock` | | lock the session |
 
@@ -207,7 +211,7 @@ Sources: the official Mirabox SDK (`StreamDock-Device-SDK`), `kriomant/mirabox`,
 
 On Wayland the only way to focus a window from outside is through GNOME Shell.
 `packaging/gnome-extension/n4bar-activate@n4bar` is a tiny extension: it owns the D-Bus name
-`org.n4bar.Activate` and `Activate("firefox.desktop")` does what a Dash click does (focus the most
+`org.n4bar.Activate`; `ListWindows()` / `FocusId(id)` back the `meeting` action, and `Activate("firefox.desktop")` does what a Dash click does (focus the most
 recent window if running, otherwise launch). `install.sh` copies and enables it; on Wayland a
 logout/login is sometimes needed. Without the extension the `app` action falls back to `gtk-launch`.
 

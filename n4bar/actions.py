@@ -1,11 +1,15 @@
 """Actions: open app, command, URL, shortcut (uinput), audio, page, brightness."""
 from __future__ import annotations
 
+import ast
 import logging
 import os
+import re
 import shutil
 import subprocess
 import time
+
+from .i18n import _
 
 log = logging.getLogger("n4bar.actions")
 
@@ -129,6 +133,46 @@ class Hotkeys:
             time.sleep(0.01)
 
 
+# Meeting apps: how to recognise their window and which in-app shortcut toggles what.
+# "title" / "wm_class" are case-insensitive regexes; a window matches if either hits.
+# Shortcuts are the apps' documented defaults (Linux / web). None = the app has no shortcut.
+MEETING_APPS: dict[str, dict] = {
+    # In a call the tab is titled "Meet – <code>"; the landing page is just "Google Meet" (no match)
+    "meet":    dict(title=r"^Meet\s*[-\u2013\u2014]\s*\S", wm_class=None,
+                    mic="ctrl+d", camera="ctrl+e", hand="ctrl+alt+h", leave=None),
+    "zoom":    dict(title=r"^Zoom\b", wm_class=r"^zoom",
+                    mic="alt+a", camera="alt+v", hand="alt+y", leave="alt+q"),
+    "teams":   dict(title=r"Microsoft Teams", wm_class=r"teams",
+                    mic="ctrl+shift+m", camera="ctrl+shift+o", hand="ctrl+shift+k", leave="ctrl+shift+h"),
+    "slack":   dict(title=r"\bHuddle\b|\bSlack\b", wm_class=r"^slack",
+                    mic="ctrl+shift+space", camera=None, hand=None, leave="ctrl+shift+h"),
+    "discord": dict(title=r"\bDiscord\b", wm_class=r"discord",
+                    mic="ctrl+shift+m", camera=None, hand=None, leave=None),
+    "jitsi":   dict(title=r"Jitsi Meet", wm_class=r"jitsi",
+                    mic="m", camera="v", hand="r", leave=None),
+    "webex":   dict(title=r"\bWebex\b", wm_class=r"webex",
+                    mic="ctrl+m", camera="ctrl+shift+v", hand=None, leave="ctrl+l"),
+}
+MEETING_CONTROLS = ("mic", "camera", "hand", "leave")
+MEETING_LABELS = {"mic": _("Microphone"), "camera": _("Camera"), "hand": _("Raise hand"), "leave": _("Leave")}
+MEETING_ICONS = {"mic": "microphone-sensitivity-high", "camera": "camera-web", "hand": "emblem-default", "leave": "call-stop"}
+
+
+def match_meeting_window(windows, app="auto"):
+    """windows: iterable of (id, title, wm_class) most-recently-used first.
+    Returns (window_id, app_name) of the first window that is a meeting app, or None."""
+    names = list(MEETING_APPS) if app in ("", "auto", None) else [app]
+    for wid, title, wm_class in windows:
+        for name in names:
+            spec = MEETING_APPS.get(name)
+            if not spec:
+                continue
+            if (spec["title"] and re.search(spec["title"], title or "", re.I)) or \
+               (spec["wm_class"] and re.search(spec["wm_class"], wm_class or "", re.I)):
+                return int(wid), name
+    return None
+
+
 class Actions:
     def __init__(self, app):
         self.app = app
@@ -220,11 +264,75 @@ class Actions:
         self.app.mic.toggle()
         self.app.dirty = self.app.dirty_keys = True
 
-    def do_camera(self, a, _):
+    def do_camera(self, a, delta):
         self.app.camera.toggle()
         if self.app.camera.error:
             log.error("could not toggle camera: %s (see README for the sudo rule)", self.app.camera.error)
+            self.app.flash(_("Camera is in use by an app") if "in use" in self.app.camera.error else self.app.camera.error[:40])
         self.app.dirty_keys = True
+
+    def _shell_call(self, method: str, *args: str, timeout=3):
+        """gdbus call into the n4bar GNOME Shell extension; returns stdout or None."""
+        try:
+            r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.n4bar.Activate",
+                                "--object-path", "/org/n4bar/Activate",
+                                "--method", "org.n4bar.Activate." + method, *args],
+                               capture_output=True, text=True, timeout=timeout)
+            return r.stdout if r.returncode == 0 else None
+        except Exception:
+            return None
+
+    def _shell_windows(self):
+        """[(id, title, wm_class), ...] from the extension, MRU first; [] if it is not running."""
+        out = self._shell_call("ListWindows")
+        if not out:
+            return []
+        try:
+            data = ast.literal_eval(out.strip().replace("uint64 ", ""))
+        except (ValueError, SyntaxError):
+            return []
+        wins = data[0] if isinstance(data, tuple) and len(data) == 1 else data
+        return [(int(w[0]), str(w[1]), str(w[2])) for w in wins]
+
+    def _shell_focus(self, wid: int) -> int | None:
+        out = self._shell_call("FocusId", str(wid))
+        if out is None:
+            return None
+        m = re.search(r"uint64 (\d+)", out)
+        return int(m.group(1)) if m else None
+
+    def do_meeting(self, a, delta):
+        """Toggle mic/camera (or raise hand / leave) inside the running meeting app by
+        focusing its window and sending the app's own shortcut."""
+        control = a.get("control", "mic")
+        app = a.get("app", "auto") or "auto"
+        wins = self._shell_windows()
+        if not wins:
+            log.error("meeting: GNOME extension not reachable (ListWindows); is n4bar-activate enabled?")
+        hit = match_meeting_window(wins, app)
+        if not hit:
+            log.info("meeting: no %s window found", app)
+            if control == "mic" and a.get("fallback", "system") == "system":
+                self.app.mic.toggle()
+                self.app.dirty = self.app.dirty_keys = True
+                self.app.flash(_("No meeting - system mic %s") % (_("muted") if self.app.mic.muted else _("on")))
+            else:
+                self.app.flash(_("No meeting window"))
+            return
+        wid, name = hit
+        combo = MEETING_APPS[name].get(control)
+        if not combo:
+            log.warning("meeting: %s has no shortcut for %s", name, control)
+            self.app.flash(_("%s: no %s shortcut") % (name.capitalize(), control))
+            return
+        prev = self._shell_focus(wid)
+        time.sleep(float(a.get("focus_delay", 0.15)))
+        self.hotkeys.press(combo)
+        log.info("meeting: %s %s -> %s (window %s, previous focus %s)", name, control, combo, wid, prev)
+        self.app.flash("%s: %s" % (name.capitalize(), MEETING_LABELS.get(control, control)))
+        if a.get("restore_focus", True) and prev and prev != wid:
+            time.sleep(0.25)
+            self._shell_focus(prev)
 
     def do_dnd(self, a, _):
         self.app.dnd.toggle()

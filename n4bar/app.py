@@ -272,6 +272,11 @@ class App:
             else:
                 icon_name = a.get("icon_off", icon_name)
                 label = a.get("label_off", label or off_label)
+        elif atype == "meeting":
+            from .actions import MEETING_ICONS, MEETING_LABELS
+            ctl = (k.action or {}).get("control", "mic")
+            icon_name = icon_name or MEETING_ICONS.get(ctl, "")
+            label = label or MEETING_LABELS.get(ctl, ctl)
         tile = th["tile"] if state is None or state else (120, 40, 44)
         img = Image.new("RGB", KEY_IMAGE_SIZE, tile)
         d = ImageDraw.Draw(img)
