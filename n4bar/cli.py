@@ -66,12 +66,23 @@ def cmd_preview(a) -> int:
     return 0
 
 
+def _first_run(a) -> None:
+    """Copy the example config to ~/.config/n4bar/ when no config was given and none exists yet."""
+    if getattr(a, "config", None):
+        return
+    from .config import DEFAULT_PATH, ensure_default_config
+    if ensure_default_config():
+        print(f"created {DEFAULT_PATH} from the example config", file=sys.stderr)
+
+
 def cmd_gui(a) -> int:
+    _first_run(a)
     from .gui import main as gui_main
     return gui_main(a.config, quit_after=a.quit_after, screenshot=a.screenshot)
 
 
 def cmd_run(a) -> int:
+    _first_run(a)
     from .app import App
     app = App(a.config)
     return app.run()

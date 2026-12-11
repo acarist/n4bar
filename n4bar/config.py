@@ -9,6 +9,34 @@ from typing import Any
 from .i18n import _
 
 DEFAULT_PATH = os.path.expanduser("~/.config/n4bar/config.toml")
+EXAMPLE_NAME = "config.example.toml"
+
+
+def example_path() -> str:
+    """config.example.toml: next to the sources in a checkout, or under share/n4bar when installed."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [os.path.join(os.path.dirname(here), EXAMPLE_NAME)]
+    for d in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":"):
+        if d:
+            candidates.append(os.path.join(d, "n4bar", EXAMPLE_NAME))
+    candidates += ["/usr/share/n4bar/" + EXAMPLE_NAME, "/usr/local/share/n4bar/" + EXAMPLE_NAME]
+    for c in candidates:
+        if os.path.exists(c):
+            return c
+    return candidates[0]
+
+
+def ensure_default_config() -> bool:
+    """Create ~/.config/n4bar/config.toml from the example on first run. Returns True if created."""
+    if os.path.exists(DEFAULT_PATH):
+        return False
+    src = example_path()
+    if not os.path.exists(src):
+        return False
+    os.makedirs(os.path.dirname(DEFAULT_PATH), exist_ok=True)
+    with open(src, "rb") as f, open(DEFAULT_PATH, "wb") as out:
+        out.write(f.read())
+    return True
 
 DEFAULT_GENERAL = {
     "brightness": 60,          # screen 0..100

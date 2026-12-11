@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "n4bar"
+description = "Standalone Linux driver and GTK4 settings app for the Mirabox Stream Dock N4 Pro / N4 Pro E"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dynamic = ["version"]
+authors = [{ name = "Ramazan Acar" }]
+keywords = ["stream deck", "mirabox", "n4 pro", "hid", "gnome", "gtk4"]
+classifiers = [
+    "Environment :: X11 Applications :: GTK",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Hardware",
+]
+dependencies = ["Pillow"]
+
+[project.optional-dependencies]
+stats = ["psutil"]
+hotkeys = ["evdev"]
+gui = ["PyGObject"]
+
+[project.urls]
+Homepage = "https://github.com/acarist/n4bar"
+Issues = "https://github.com/acarist/n4bar/issues"
+
+[project.scripts]
+n4bar = "n4bar.cli:main"
+
+[tool.setuptools]
+packages = ["n4bar", "n4bar.gui"]
+
+[tool.setuptools.package-data]
+n4bar = ["locale/*.json"]
+
+[tool.setuptools.dynamic]
+version = { attr = "n4bar.__version__" }

@@ -1,0 +1,54 @@
+# Maintainer: Ramazan Acar <acarist at gmail dot com>
+pkgname=n4bar-git
+pkgver=0.2.1.r0.g0000000
+pkgrel=1
+pkgdesc="Standalone Linux driver and GTK4 settings app for the Mirabox Stream Dock N4 Pro / N4 Pro E (git)"
+arch=('any')
+url="https://github.com/acarist/n4bar"
+license=('MIT')
+depends=('python' 'python-pillow')
+optdepends=('python-psutil: CPU/RAM readings via psutil (falls back to /proc)'
+            'python-evdev: keyboard shortcut and media key actions (uinput)'
+            'librsvg: SVG icons'
+            'python-gobject: settings window (n4bar gui)'
+            'gtk4: settings window (n4bar gui)'
+            'libadwaita: settings window (n4bar gui)'
+            'gnome-shell: extension that raises a running app from a key on Wayland')
+makedepends=('git' 'python-build' 'python-installer' 'python-wheel' 'python-setuptools')
+provides=("n4bar=${pkgver%%.r*}")
+conflicts=('n4bar')
+source=("$pkgname::git+https://github.com/acarist/n4bar.git")
+sha256sums=('SKIP')
+install=n4bar.install
+
+pkgver() {
+  cd "$pkgname"
+  git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+build() {
+  cd "$pkgname"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$pkgname"
+  python -m unittest
+}
+
+package() {
+  cd "$pkgname"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+
+  # systemd user unit: the packaged launcher lives in /usr/bin
+  sed 's|^ExecStart=.*|ExecStart=/usr/bin/n4bar run|' packaging/n4bar.service \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/n4bar.service"
+  install -Dm644 packaging/40-n4bar.rules "$pkgdir/usr/lib/udev/rules.d/40-n4bar.rules"
+  install -Dm644 packaging/n4bar-settings.desktop "$pkgdir/usr/share/applications/org.n4bar.Settings.desktop"
+  install -Dm644 config.example.toml "$pkgdir/usr/share/n4bar/config.example.toml"
+  install -Dm644 packaging/n4bar-sudoers "$pkgdir/usr/share/n4bar/n4bar-sudoers"
+  install -Dm644 -t "$pkgdir/usr/share/gnome-shell/extensions/n4bar-activate@n4bar" \
+    packaging/gnome-extension/n4bar-activate@n4bar/*
+  install -Dm644 README.md README.tr.md -t "$pkgdir/usr/share/doc/$pkgname"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

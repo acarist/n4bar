@@ -1,0 +1,10 @@
+Pillow
+
+[gui]
+PyGObject
+
+[hotkeys]
+evdev
+
+[stats]
+psutil

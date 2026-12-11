@@ -12,6 +12,7 @@ import tomllib
 from gi.repository import GObject
 
 from .. import config as cfgmod
+from ..config import example_path  # noqa: F401  (re-exported for window.py)
 from ..i18n import _
 from ..tomlwrite import dumps
 
@@ -20,11 +21,6 @@ HEADER = ("n4bar configuration  ->  ~/.config/n4bar/config.toml\n"
           "After editing: systemctl --user restart n4bar")
 
 DEFAULT_LEDS = ["#ff6a00", "#1e90ff", "#2ecc71", "#ffffff"]
-
-
-def example_path() -> str:
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                        "config.example.toml")
 
 
 class ConfigModel(GObject.Object):

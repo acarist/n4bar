@@ -1,0 +1,16 @@
+post_install() {
+  cat <<'EOF'
+n4bar: first steps
+  systemctl --user enable --now n4bar     # start the service with the session
+  n4bar gui                               # settings window ("n4bar Settings" in the app menu)
+Unplug and replug the device once so the udev rule (uaccess) applies.
+GNOME extension (raise running apps from a key, Wayland):
+  gnome-extensions enable n4bar-activate@n4bar   # log out/in if the Shell does not see it yet
+Camera key: sudo install -m 440 /usr/share/n4bar/n4bar-sudoers /etc/sudoers.d/n4bar (edit USERNAME first)
+EOF
+}
+
+post_upgrade() {
+  systemctl --user daemon-reload 2>/dev/null || true
+  echo "n4bar: restart the user service to pick up the new version: systemctl --user restart n4bar"
+}
