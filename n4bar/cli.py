@@ -1,4 +1,4 @@
-"""Komut satiri: n4bar run | events | test-strip | preview"""
+"""Komut satiri: n4bar run | events | test-strip | preview | gui"""
 from __future__ import annotations
 
 import argparse
@@ -65,6 +65,11 @@ def cmd_preview(a) -> int:
     return 0
 
 
+def cmd_gui(a) -> int:
+    from .gui import main as gui_main
+    return gui_main(a.config, quit_after=a.quit_after, screenshot=a.screenshot)
+
+
 def cmd_run(a) -> int:
     from .app import App
     app = App(a.config)
@@ -86,6 +91,11 @@ def main(argv=None) -> int:
     v.add_argument("--config", default=None)
     v.add_argument("--out", default="strip-preview.png")
     v.set_defaults(fn=cmd_preview)
+    g = sub.add_parser("gui", help="ayar arayuzunu ac (GTK4/libadwaita)")
+    g.add_argument("--config", default=None)
+    g.add_argument("--quit-after", type=float, default=0, help=argparse.SUPPRESS)   # test: N sn sonra kapan
+    g.add_argument("--screenshot", default=None, help=argparse.SUPPRESS)            # test: kapanmadan PNG kaydet
+    g.set_defaults(fn=cmd_gui)
     r = sub.add_parser("run", help="servisi calistir")
     r.add_argument("--config", default=None)
     r.set_defaults(fn=cmd_run)
