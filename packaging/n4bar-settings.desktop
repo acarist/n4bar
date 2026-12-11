@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=n4bar Ayarları
+Name[en]=n4bar Settings
+Comment=Mirabox Stream Dock N4 Pro tuş, şerit ve düğme ayarları
+Comment[en]=Mirabox Stream Dock N4 Pro keys, touch strip and knob settings
+Exec=n4bar gui
+Icon=preferences-desktop-keyboard
+Terminal=false
+Categories=Settings;HardwareSettings;GTK;GNOME;
+Keywords=streamdeck;mirabox;n4;n4bar;deck;
+StartupNotify=true
+StartupWMClass=org.n4bar.Settings

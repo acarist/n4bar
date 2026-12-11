@@ -32,8 +32,9 @@ sudo pacman -S python-pillow python-psutil python-evdev librsvg
 ./install.sh
 ```
 
-Bu adım `~/.local/bin/n4bar` başlatıcısını, `~/.config/n4bar/config.toml` örnek ayarını ve
-`n4bar.service` systemd kullanıcı servisini kurar. Cihaz için udev kuralı yoksa sudo ile ekler.
+Bu adım `~/.local/bin/n4bar` başlatıcısını, `~/.config/n4bar/config.toml` örnek ayarını,
+`n4bar.service` systemd kullanıcı servisini ve uygulama menüsüne **n4bar Ayarları** kısayolunu kurar.
+Cihaz için udev kuralı yoksa sudo ile ekler.
 
 ```bash
 n4bar run                              # önce elle deneyin, Ctrl-C ile çıkın
@@ -44,6 +45,7 @@ systemctl --user enable --now n4bar    # oturum açılınca otomatik başlasın
 
 | Komut | İşlev |
 |---|---|
+| `n4bar gui` | grafik ayar arayüzü (bkz. [Ayar arayüzü](#ayar-arayüzü)) |
 | `n4bar list` | bağlı cihazları gösterir |
 | `n4bar events --raw` | ham olayları yazdırır (dokunma X/Y, kaydırma, düğme kodları) |
 | `n4bar test-strip` | şeride numaralı test deseni çizer |
@@ -52,10 +54,39 @@ systemctl --user enable --now n4bar    # oturum açılınca otomatik başlasın
 
 Askıya alma sonrası cihaz kendi ekranını sıfırlar; n4bar dönüşü saat sıçramasından algılayıp cihazı yeniden başlatır. Ayrıca `full_refresh_seconds` (varsayılan 300) aralığıyla tüm görselleri yeniden gönderir.
 
+## Ayar arayüzü
+
+`n4bar gui` (uygulama menüsünde **n4bar Ayarları**) üreticinin Stream Dock uygulamasına benzer,
+GTK4 + libadwaita ile yazılmış bir ayar penceresi açar:
+
+- **Cihaz** sekmesi: tuş sayfası seçilebilir 2x5 tuş ızgarası, 800x148 şerit önizlemesi ve 4 düğme.
+  Görseller servisle **aynı çizici** (`App.render_key` / `render_strip`) ile üretilir; pencere cihaza
+  dokunmaz, cihazı yalnızca servis kullanır.
+- Soldaki **palet**: eylemler (uygulama, komut, URL, kısayol, medya, ses, sessiz, mikrofon, kamera,
+  rahatsız etme, kilit, sayfa, tuş sayfası, parlaklık, ekran uyku) ve şerit bileşenleri (saat, tarih,
+  CPU, GPU, RAM, ses göstergesi, metin/komut çıktısı, boşluk). Bir girdiyi tuşa ya da şeride
+  **sürükleyip bırakın**; ya da hedefi seçip paletteki girdiye **çift tıklayın**. Şeritteki karolar
+  sürüklenerek sıralanır; 784 px bütçe çubukta görünür, sığmayan karolar kırmızı listelenir.
+- Sağdaki **özellik paneli**: etiket, simge (sistem simge temalarında arama + dosya seçme), eylem
+  tipine göre alanlar (kurulu `.desktop` listesi, kısayol yakalayıcı, medya eylemi, ses/parlaklık
+  delta, sayfa hedefi...), durumlu eylemler için `icon_on/icon_off/label_on/label_off`.
+- Sayfa çubukları: şerit ve tuş sayfalarını ekle / sil / yeniden adlandır / sırala. Düğme kartına
+  tıklayınca sola/sağa çevirme ve basma eylemleri düzenlenir.
+- **Genel ayarlar**: parlaklık, LED parlaklığı ve 4 LED rengi, titreşim, boşta karartma, tam
+  yenileme aralığı, kaydırma yönü, tema, GPU kartı, sayfa adı gösterim süresi.
+- **Günlük**: `journalctl --user -u n4bar` çıktısı.
+- Başlık çubuğu: servis durumu ve başlat/durdur/yeniden başlat; **Kaydet ve Uygula** config.toml'u
+  yazar (önce `config.toml.bak` yedeği alır) ve servisi yeniden başlatır. Menüden içe/dışa aktarma ve
+  `config.example.toml`'a dönme. Kaydedilmemiş değişiklik varsa kapanırken sorar.
+
+Gereksinim: `sudo pacman -S python-gobject gtk4 libadwaita` (GNOME masaüstünde genellikle kurulu).
+Arayüzün yazdığı TOML, `n4bar/tomlwrite.py` ile üretilir; yorumlar korunmaz ama tüm alanlar aynen
+yazılır (`tests/test_config_roundtrip.py`, `python3 -m unittest`).
+
 ## Yapılandırma
 
 Dosya: `~/.config/n4bar/config.toml` (örnek: `config.example.toml`). Değişiklikten sonra
-`systemctl --user restart n4bar`.
+`systemctl --user restart n4bar` (ya da `n4bar gui` → Kaydet ve Uygula).
 
 Şerit 800 px geniştir. Her karonun `width` değeri (varsayılan 150) ve aralarda 10 px boşluk
 vardır; sığmayan karo uyarıyla atlanır. `n4bar preview` ile sayfayı görmeden önce deneyin.
